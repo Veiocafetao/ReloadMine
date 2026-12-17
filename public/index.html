@@ -240,15 +240,37 @@
 
     /* Address Bar */
     .connect-strip {
-      padding: 18px 24px 22px;
+      padding: 18px 24px 12px;
       display: grid;
       grid-template-columns: 1.5fr 0.75fr auto;
       gap: 12px;
       align-items: stretch;
     }
 
+    .connect-cta {
+      padding: 0 24px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-minecraft {
+      flex: 1 1 280px;
+      padding: 13px 20px;
+      font-size: 0.94rem;
+    }
+
+    .cta-note {
+      font-size: 0.79rem;
+      color: var(--text-soft);
+      flex: 1 1 240px;
+    }
+
     @media (max-width: 760px) {
-      .connect-strip { grid-template-columns: 1fr; padding: 18px; }
+      .connect-strip { grid-template-columns: 1fr; padding: 18px 18px 12px; }
+      .connect-cta { padding: 0 18px 18px; }
       .hero-banner { padding: 18px; }
     }
 
@@ -284,6 +306,7 @@
     }
 
     .btn {
+      text-decoration: none;
       border: 1px solid var(--border-strong);
       background: rgba(255, 255, 255, 0.05);
       color: var(--text);
@@ -640,10 +663,20 @@
           </button>
         </div>
 
-        <button class="btn btn-accent" data-copy="psychic-celebrity.tun.ply.gg:19132" data-label="IP e Porta copiados!" onclick="copyValue(this)">
+        <button class="btn" data-copy="psychic-celebrity.tun.ply.gg:19132" data-label="IP e Porta copiados!" onclick="copyValue(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
           Copiar Tudo
         </button>
+      </div>
+
+      <div class="connect-cta">
+        <a class="btn btn-accent btn-minecraft" href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Adicionar e Abrir no Minecraft
+        </a>
+        <span class="cta-note">
+          Igual ao Aternos: no celular ou Windows, toque no botão ao lado para abrir o Minecraft e salvar o servidor sozinho.
+        </span>
       </div>
     </section>
 
@@ -749,11 +782,11 @@
       <div id="guide-mobile" class="guide-grid active">
         <div class="guide-step">
           <span class="step-idx">1</span>
-          <div>Abra o <strong>Minecraft</strong> no celular atualizado e confira se está logado na sua conta Microsoft/Xbox.</div>
+          <div><strong>Jeito rápido:</strong> toque no botão verde <strong>Adicionar e Abrir no Minecraft</strong> lá em cima e confirme abrir o app — ele salva o servidor sozinho!</div>
         </div>
         <div class="guide-step">
           <span class="step-idx">2</span>
-          <div>Toque em <strong>Jogar</strong> → aba <strong>Servidores</strong> → role até o final e toque em <strong>Adicionar Servidor</strong>.</div>
+          <div><strong>Se preferir manual:</strong> no Minecraft, vá em <strong>Jogar</strong> → <strong>Servidores</strong> → <strong>Adicionar Servidor</strong>.</div>
         </div>
         <div class="guide-step">
           <span class="step-idx">3</span>
