@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: reloadmine
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: MC_HOST
+        value: psychic-celebrity.tun.ply.gg
+      - key: MC_PORT
+        value: "19132"
+      - key: MAX_PLAYERS
+        value: "30"
+      - key: HEARTBEAT_SECRET
+        generateValue: true
