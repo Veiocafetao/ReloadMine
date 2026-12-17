@@ -1,0 +1,12 @@
+{
+  "name": "reloadmine-status",
+  "version": "1.0.0",
+  "description": "Painel de status em tempo real para o servidor Minecraft Bedrock ReloadMine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
