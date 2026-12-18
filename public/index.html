@@ -7,19 +7,21 @@
 <title>ReloadMine • Minecraft Bedrock</title>
 <meta name="description" content="Entre no survival do ReloadMine. Veja quem está jogando e copie o endereço para entrar pelo celular ou PC.">
 <meta property="og:image" content="/reload.png">
-<link rel="icon" href="/coroa.svg">
+<link rel="icon" type="image/png" sizes="1254x1254" href="/reload.png">
+<link rel="apple-touch-icon" href="/reload.png">
+<link rel="preload" as="image" href="/reload.png">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
 </head>
 <body>
 <header><nav>
-<a class="brand" href="/"><img src="/coroa.svg" width="34" height="34" alt="">RELOAD<span>MINE</span></a>
+<a class="brand" href="/"><img src="/reload.png" width="40" height="40" alt="">RELOAD<span>MINE</span></a>
 <a href="#servidor" class="active">Servidor</a><a href="#guia">Como entrar</a>
 <button id="refresh" title="Atualizar status" aria-label="Atualizar status"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6"/></svg></button>
 </nav></header>
 <main>
 <section id="servidor">
-<div class="art"><img src="/reload.png" width="1254" height="1254" fetchpriority="high" alt="Reload Minecraft. Jogue, conquiste, faça amigos."></div>
+<div class="art" aria-hidden="true"><div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div class="join">
 <div class="kicker"><i></i> MINECRAFT BEDROCK <b>✦</b> SURVIVAL</div>
 <h1>Reload<span>Mine</span></h1>
@@ -27,7 +29,7 @@
 <div class="stats">
 <div><small><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2m0-18a4 4 0 0 1 0 8m2 3q4 1 4 7"/></svg>Jogadores</small><strong id="count">—</strong> <em id="cap">/ 30</em></div>
 <div><small><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Tempo online</small><strong id="uptime">—</strong></div>
-<div><small><svg viewBox="0 0 24 24"><path d="M3 19v-2m5 2v-6m5 6V9m5 10V5"/></svg>Conexão</small><strong id="ping">—</strong></div>
+<div><small><svg viewBox="0 0 24 24"><path d="M3 19v-2m5 2v-6m5 6V9m5 10V5"/></svg>Latência</small><strong id="ping">—</strong></div>
 </div>
 <div class="fields">
 <button id="copyIp" data-copy="host"><small>Endereço do servidor</small><code id="host">psychic-celebrity.tun.ply.gg</code><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>

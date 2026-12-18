@@ -18,6 +18,8 @@ test('Página pública, API, sinal do jogo e isolamento',async t=>{
   const status=async()=> (await get('/api/status')).json();
   const html=await (await get('/')).text();
   assert.ok(html.includes('minecraft://?addExternalServer=ReloadMine|127.0.0.1:'+process.env.MC_PORT));
+  assert.match(html,/<link rel="icon"[^>]+href="\/reload.png"/);
+  assert.equal((await get('/favicon.ico')).headers.get('content-type'),'image/png');
   for(const file of ['/site.js','/site.css','/reload.png','/coroa.svg','/healthz'])assert.equal((await get(file)).status,200);
   for(const file of ['/admin','/api/chat','/server.js','/monitor-config.json'])assert.equal((await get(file)).status,404);
   assert.equal((await status()).playersOnline,4);

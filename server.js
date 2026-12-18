@@ -51,7 +51,8 @@ const server = http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
-  const url=req.url.split('?')[0];
+  const pathname=req.url.split('?')[0];
+  const url=pathname==='/favicon.ico'?'/reload.png':pathname;
   try {
     if (['GET','HEAD'].includes(req.method)) {
       if (url==='/healthz') return json(res,200,{ok:true});
