@@ -1,79 +1,221 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101012">
-<title>ReloadMine • Servidor de Minecraft Bedrock</title>
-<meta name="description" content="Entre no Meu Mapinha, o mundo de sobrevivência da comunidade ReloadMine. Consulte quem está online e conecte pelo celular ou PC.">
-<link rel="canonical" href="https://reloadmine.onrender.com/">
-<meta property="og:title" content="ReloadMine • Minecraft Bedrock">
-<meta property="og:description" content="Veja quem está no mundo e adicione o servidor pelo celular ou PC.">
-<meta property="og:image" content="https://reloadmine.onrender.com/reload.png">
-<meta property="og:locale" content="pt_BR">
-<link rel="icon" type="image/png" sizes="64x64" href="/reload-64.png">
-<link rel="apple-touch-icon" href="/reload-180.png">
-<link rel="preload" href="/barlow.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css">
-<script src="/site.js" defer></script>
-</head>
-<body>
-<header><nav aria-label="Principal">
-<a class="brand" href="/"><img src="/reload-180.png" width="42" height="42" alt="">ReloadMine</a>
-<a class="wide" href="#mundo">Jogadores</a>
-<a href="#guia">Como entrar</a>
-<button id="refresh" title="Atualizar status" aria-label="Atualizar status">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6"/></svg>
-</button></nav></header>
-<main>
-<section id="servidor" aria-labelledby="titulo">
-<div class="art" aria-hidden="true"><picture>
-<source media="(max-width: 600px)" srcset="/reload-800.webp">
-<img src="/reload-1254.webp" width="1254" height="1254" alt="" fetchpriority="high">
-</picture></div>
-<div class="join">
-<div class="kicker">Minecraft Bedrock <span></span> Survival</div>
-<h1 id="titulo">Reload<span>Mine</span></h1>
-<div class="live"><strong id="state" role="status">Consultando</strong>
-<a href="#mundo"><span id="count">—</span> <span id="cap">/ 30</span> jogadores</a></div>
-<div class="fields">
-<button data-copy="host" id="copyIp" title="Copiar endereço"><small>Endereço <span class="wide">do servidor</span></small><code id="host">psychic-celebrity.tun.ply.gg</code>
-<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
-<button data-copy="port" title="Copiar porta"><small>Porta</small><code id="port">19132</code>
-<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
-</div>
-<div class="actions">
-<a class="play" id="play" href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg>Adicionar ao Minecraft</a>
-<button data-copy="both">Copiar IP e porta</button>
-</div>
-<p id="fallback" role="status" hidden>Não abriu? Use o navegador do aparelho e <a href="minecraft://?addExternalServer=ReloadMine|http://psychic-celebrity.tun.ply.gg:19132">tente o link alternativo</a> ou <a href="#guia">adicione manualmente</a>.</p>
-</div></section>
-<div class="report" id="mundo">
-<section aria-labelledby="agora">
-<div class="world">
-<img src="/world-icon.jpg" alt="Sala com baús e fornalhas do Meu Mapinha" width="112" height="63" loading="lazy">
-<div><div class="label">Meu Mapinha</div><h2 id="agora">No mundo agora <span id="playersN"></span></h2></div>
-</div>
-<div id="players">Consultando jogadores…</div>
-<p>Tempo online <strong id="uptime">—</strong> <span id="time">Buscando sinal</span></p>
-</section>
-<section class="link" aria-labelledby="latencia">
-<div class="heading"><h2 id="latencia">Latência <span id="ping">—</span></h2><span class="label" id="source">Aguardando</span></div>
-<svg id="chart" viewBox="0 0 360 50" preserveAspectRatio="none" role="img" aria-label="Últimas medições de latência"><path id="line" vector-effect="non-scaling-stroke"/><circle id="tip" r="3" hidden/></svg>
-<div class="samples"><span>Média <b id="avg">—</b></span><span>Mínima <b id="min">—</b></span><span>Site <b id="web">—</b></span></div>
-<p id="note">O ping no jogo pode variar.</p>
-</section>
-</div>
-<section id="guia" aria-labelledby="como">
-<div><h2 id="como">Como entrar</h2>
-<div id="tabs" role="group" aria-label="Escolha o dispositivo"><button aria-pressed="true">Celular</button><button aria-pressed="false">PC</button></div></div>
-<ol>
-<li id="device">Abra o Minecraft no Android ou iPhone e toque em Jogar.</li>
-<li>Em <b>Servidores</b>, escolha <b>Adicionar servidor</b>. Dê o nome de <b>ReloadMine</b>.</li>
-<li>Cole o <a href="#copyIp">endereço e a porta</a> em campos separados. Salve o servidor e entre.</li>
-</ol>
-</section>
-<footer>ReloadMine <span>Servidor independente da comunidade</span></footer>
-</main>
-<div id="toast" role="status" hidden></div>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f7f3eb" />
+    <title>ReloadMine • Servidor de Minecraft Bedrock</title>
+    <meta
+      name="description"
+      content="Explore o Meu Mapinha, o mundo de sobrevivência da comunidade ReloadMine. Consulte quem está online e conecte pelo celular ou PC."
+    />
+    <link rel="canonical" href="https://reloadmine.onrender.com/" />
+    <meta property="og:title" content="ReloadMine • Minecraft Bedrock" />
+    <meta
+      property="og:description"
+      content="Veja quem está no mundo e adicione o servidor pelo celular ou PC."
+    />
+    <meta property="og:image" content="https://reloadmine.onrender.com/reload.png" />
+    <meta property="og:locale" content="pt_BR" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/reload-64.png" />
+    <link rel="apple-touch-icon" href="/reload-180.png" />
+    <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="container nav" aria-label="Principal">
+        <a class="brand" href="/" aria-label="ReloadMine — início">
+          <img src="/reload-180.png" width="44" height="44" alt="" />
+          <span>Reload<span class="brand-accent">Mine</span></span>
+        </a>
+        <div class="nav-links">
+          <a href="#mundo">Comunidade</a>
+          <a href="#guia">Como entrar</a>
+        </div>
+        <button id="refresh" class="refresh" title="Atualizar status" aria-label="Atualizar status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6" /></svg>
+        </button>
+        <a class="nav-play" href="#servidor"
+          >Jogar agora
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg
+        ></a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section id="servidor" class="hero" aria-labelledby="titulo">
+        <div class="hero-content">
+          <div class="live">
+            <strong id="state" role="status">Consultando</strong>
+            <a href="#mundo"><span id="count">—</span> <span id="cap">/ 30</span> jogadores</a>
+          </div>
+          <h1 id="titulo">
+            Um mundo para<br class="desktop-break" />
+            jogar <em>juntos.</em>
+          </h1>
+          <p class="intro">
+            Explore, construa e faça parte do ReloadMine. Nosso survival de Minecraft Bedrock para jogar
+            com a comunidade no celular ou no PC.
+          </p>
+          <div class="connect" aria-label="Dados de conexão">
+            <div class="connection-title">
+              <strong>Entre no servidor</strong>
+              <span>Minecraft Bedrock</span>
+            </div>
+            <div class="fields">
+              <button data-copy="host" id="copyIp" title="Copiar endereço">
+                <small>Endereço</small>
+                <code id="host">psychic-celebrity.tun.ply.gg</code>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="13" height="13" rx="2" />
+                  <path d="M15 5V3H3v12h2" />
+                </svg>
+              </button>
+              <button data-copy="port" title="Copiar porta">
+                <small>Porta</small><code id="port">19132</code>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="13" height="13" rx="2" />
+                  <path d="M15 5V3H3v12h2" />
+                </svg>
+              </button>
+            </div>
+            <div class="actions">
+              <a
+                class="play"
+                id="play"
+                href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"
+                >Adicionar ao Minecraft
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg
+              ></a>
+              <button data-copy="both">Copiar IP e porta</button>
+            </div>
+            <p id="fallback" role="status" hidden>
+              Não abriu?
+              <a
+                href="minecraft://?addExternalServer=ReloadMine|http://psychic-celebrity.tun.ply.gg:19132"
+                >Tente o link alternativo</a
+              >
+              ou <a href="#guia">adicione manualmente</a>.
+            </p>
+          </div>
+        </div>
+
+        <figure class="hero-art">
+          <picture>
+            <source media="(max-width: 650px)" srcset="/reload-800.webp" />
+            <img
+              src="/reload-1254.webp"
+              width="1254"
+              height="1254"
+              alt="Logo oficial Reload Minecraft com um dragão, uma coroa, castelos e jogadores"
+              fetchpriority="high"
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section class="world-report" id="mundo" aria-labelledby="mundo-titulo">
+        <div class="section-header">
+          <div>
+            <p class="section-caption">Status do servidor</p>
+            <h2 id="mundo-titulo">A vida no Meu Mapinha</h2>
+          </div>
+          <p id="time" class="last-update">Buscando sinal</p>
+        </div>
+
+        <div class="report">
+          <section class="world-section" aria-labelledby="agora">
+            <div class="world-photo">
+              <img
+                src="/world-icon.jpg"
+                alt="Sala com baús e fornalhas do Meu Mapinha"
+                width="800"
+                height="450"
+                loading="lazy"
+              />
+              <div class="photo-label"><span>Meu Mapinha</span><span>Survival</span></div>
+            </div>
+            <div class="world-content">
+              <h3 id="agora">No mundo agora <span id="playersN"></span></h3>
+              <div id="players">Consultando jogadores…</div>
+              <p class="uptime-label">Tempo online <strong id="uptime">—</strong></p>
+            </div>
+          </section>
+
+          <section class="latency-section" aria-labelledby="latencia">
+            <div class="latency-heading">
+              <div>
+                <h3 id="latencia">Latência do servidor</h3>
+                <strong id="ping">—</strong>
+              </div>
+              <span id="source" class="measurement">Aguardando</span>
+            </div>
+            <svg
+              id="chart"
+              viewBox="0 0 360 50"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Últimas medições de latência"
+            >
+              <path id="line" vector-effect="non-scaling-stroke" />
+              <circle id="tip" r="3" hidden />
+            </svg>
+            <div class="samples">
+              <div><span>Média</span><b id="avg">—</b></div>
+              <div><span>Mínima</span><b id="min">—</b></div>
+              <div><span>Resposta do site</span><b id="web">—</b></div>
+            </div>
+            <p id="note">O ping no jogo pode variar.</p>
+          </section>
+        </div>
+      </section>
+
+      <section id="guia" class="guide" aria-labelledby="como">
+        <div class="guide-intro">
+          <p class="section-caption">Acesso manual</p>
+          <h2 id="como">Como entrar</h2>
+          <p>Adicione o servidor uma vez e ele ficará salvo no seu Minecraft.</p>
+          <div id="tabs" role="group" aria-label="Escolha o dispositivo">
+            <button aria-pressed="true">Celular</button><button aria-pressed="false">PC</button>
+          </div>
+        </div>
+        <ol>
+          <li>
+            <span class="step-index" aria-hidden="true">1</span>
+            <div>
+              <strong>Abra o jogo</strong>
+              <p id="device">Abra o Minecraft no Android ou iPhone e toque em Jogar.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-index" aria-hidden="true">2</span>
+            <div>
+              <strong>Adicione o ReloadMine</strong>
+              <p>Em Servidores, escolha Adicionar servidor. Dê o nome de ReloadMine.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-index" aria-hidden="true">3</span>
+            <div>
+              <strong>Conecte e jogue</strong>
+              <p>
+                Cole o <a href="#copyIp">endereço e a porta</a> em campos separados. Salve o servidor e
+                entre.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
+      <footer class="footer">
+        <a class="footer-brand" href="/"
+          ><img src="/reload-64.png" width="28" height="28" alt="" />ReloadMine</a
+        >
+        <span>Servidor independente da comunidade</span>
+      </footer>
+    </main>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
