@@ -1,170 +1,90 @@
-const http = require('http');
-const net = require('net');
-const fs = require('fs');
-const path = require('path');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
 
-const PORT = Number(process.env.PORT) || 3000;
-const HOST_TO_PROBE = process.env.MC_HOST || 'psychic-celebrity.tun.ply.gg';
-const PORT_TO_PROBE = Number(process.env.MC_PORT) || 19132;
-const HEARTBEAT_SECRET = process.env.HEARTBEAT_SECRET || '';
-const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-const WORLD_ICON_PATH = path.join(__dirname, 'public', 'world-icon.jpg');
-const WORLD_ICON = fs.existsSync(WORLD_ICON_PATH) ? fs.readFileSync(WORLD_ICON_PATH) : null;
-
-const DEFAULT_MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 30;
-
-let heartbeatState = {
-  state: 'offline',
-  uptimeSeconds: 0,
-  playersOnline: null,
-  playerNames: [],
-  maxPlayers: DEFAULT_MAX_PLAYERS,
-  tunnelPingMs: null,
-  message: '',
-  updatedAt: 0
-};
-
-let probeCache = {
-  checkedAt: 0,
-  online: false,
-  pingMs: null
-};
-
-function probeTcp(host, port, timeoutMs = 3000) {
-  return new Promise((resolve) => {
-    const start = Date.now();
-    const socket = new net.Socket();
-    let settled = false;
-
-    const finish = (online) => {
-      if (settled) return;
-      settled = true;
-      socket.destroy();
-      resolve({ online, pingMs: online ? Date.now() - start : null });
-    };
-
-    socket.setTimeout(timeoutMs);
-    socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
-    socket.once('error', () => finish(false));
-    socket.connect(port, host);
-  });
+const host = process.env.MC_HOST || 'psychic-celebrity.tun.ply.gg';
+const port = Number(process.env.MC_PORT || 19132);
+const secret = process.env.HEARTBEAT_SECRET;
+const max = Number(process.env.MAX_PLAYERS) || 30;
+if (!/^[a-z0-9.-]+$/i.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) throw Error('Endereço Bedrock inválido');
+const assets = new Map();
+for (const [url, type] of Object.entries({
+  '/':'text/html; charset=utf-8','/reload.png':'image/png','/coroa.svg':'image/svg+xml',
+  '/site.css':'text/css; charset=utf-8','/site.js':'text/javascript; charset=utf-8',
+  '/world-icon.jpg':'image/jpeg'
+})) {
+  const file = path.join(__dirname,'public',url==='/'?'index.html':url);
+  let data = fs.readFileSync(file);
+  if (url === '/') data = Buffer.from(data.toString().replaceAll('psychic-celebrity.tun.ply.gg',host).replaceAll('19132',String(port)));
+  assets.set(url,{data,type,etag:'"'+crypto.createHash('sha256').update(data).digest('hex')+'"'});
 }
-
-async function getLiveStatus() {
-  const now = Date.now();
-  const heartbeatFresh = heartbeatState.updatedAt > 0 && (now - heartbeatState.updatedAt) < 40000;
-
-  if (heartbeatFresh) {
-    return {
-      state: heartbeatState.state,
-      uptimeSeconds: heartbeatState.uptimeSeconds,
-      playersOnline: heartbeatState.playersOnline,
-      playerNames: heartbeatState.playerNames,
-      maxPlayers: heartbeatState.maxPlayers,
-      tunnelPingMs: heartbeatState.tunnelPingMs,
-      message: heartbeatState.message || (heartbeatState.state === 'starting' ? 'Preparando backup e abrindo servidor...' : 'Servidor ativo e pronto para entrar'),
-      source: 'heartbeat'
-    };
-  }
-
-  // Fallback: probe the public Playit NetherNet signaling port directly (cached for 4s)
-  if (now - probeCache.checkedAt > 4000) {
-    const res = await probeTcp(HOST_TO_PROBE, PORT_TO_PROBE, 3000);
-    probeCache = { checkedAt: now, online: res.online, pingMs: res.pingMs };
-  }
-
-  return {
-    state: probeCache.online ? 'online' : 'offline',
-    uptimeSeconds: null,
-    playersOnline: null,
-    playerNames: [],
-    maxPlayers: DEFAULT_MAX_PLAYERS,
-    tunnelPingMs: probeCache.pingMs,
-    message: probeCache.online ? 'Pronto para entrar' : 'Servidor fechado pelo dono',
-    source: 'probe'
-  };
+let signal, lastProbe, pending;
+async function probe() {
+  const start = Date.now();
+  const status = {source:'probe',state:'unknown',playerNames:[],playersOnline:null,maxPlayers:max,uptimeSeconds:null,tunnelPingMs:null};
+  try {
+    const r = await fetch('http://'+host+':'+port+'/v1/join',{redirect:'error',signal:AbortSignal.timeout(4000)});
+    if (!r.ok) throw Error();
+    const info = await r.json();
+    if (!Number.isInteger(info.players) || info.players < 0 || !Number.isInteger(info.maxPlayers) || info.maxPlayers < 1 ||
+        !Number.isInteger(info.protocol)) throw Error();
+    Object.assign(status,{state:'online',playersOnline:info.players,maxPlayers:info.maxPlayers,
+      tunnelPingMs:Date.now()-start,version:String(info.version||'').slice(0,20)});
+  } catch { /* A failed network check cannot prove that the game is offline. */ }
+  return lastProbe = {...status,updatedAt:Date.now()};
 }
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 8192) reject(new Error('Body too large'));
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(raw || '{}')); }
-      catch (e) { reject(e); }
-    });
-    req.on('error', reject);
-  });
+async function getLiveStatus(){
+  if (!signal || Date.now()-signal.updatedAt >= 40000) {
+    if (lastProbe && Date.now()-lastProbe.updatedAt < 5000) return lastProbe;
+    if (!pending) pending = probe().finally(()=>{pending=null});
+    await pending;
+    if (!signal || Date.now()-signal.updatedAt >= 40000) return lastProbe;
+  }
+  return {...signal,uptimeSeconds:signal.state==='online'?signal.uptimeSeconds+Math.floor((Date.now()-signal.updatedAt)/1000):0};
 }
-
-const server = http.createServer(async (req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
-
-  if (req.method === 'GET' && urlPath === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(INDEX_HTML);
-    return;
-  }
-
-  if (req.method === 'GET' && urlPath === '/world-icon.jpg' && WORLD_ICON) {
-    res.writeHead(200, {
-      'Content-Type': 'image/jpeg',
-      'Cache-Control': 'public, max-age=86400'
-    });
-    res.end(WORLD_ICON);
-    return;
-  }
-
-  if (req.method === 'GET' && urlPath === '/api/status') {
-    const status = await getLiveStatus();
-    res.writeHead(200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store'
-    });
-    res.end(JSON.stringify(status));
-    return;
-  }
-
-  if (req.method === 'POST' && urlPath === '/api/heartbeat') {
-    if (!HEARTBEAT_SECRET || req.headers['x-heartbeat-secret'] !== HEARTBEAT_SECRET) {
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Unauthorized' }));
-      return;
+function json(res,code,data){
+  res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  res.end(JSON.stringify(data));
+}
+const server = http.createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  const url=req.url.split('?')[0];
+  try {
+    if (['GET','HEAD'].includes(req.method)) {
+      if (url==='/healthz') return json(res,200,{ok:true});
+      if (url==='/api/status') return json(res,200,await getLiveStatus());
+      const file=assets.get(url);
+      if (file) {
+        res.setHeader('Cache-Control',url.endsWith('.png')?'public, max-age=86400':'no-cache');
+        res.setHeader('ETag',file.etag);
+        if(req.headers['if-none-match']===file.etag) {res.writeHead(304);return res.end()}
+        res.writeHead(200,{'Content-Type':file.type,'Content-Length':file.data.length});
+        return res.end(file.data);
+      }
     }
-    try {
-      const body = await readJsonBody(req);
-      const allowed = new Set(['online', 'starting', 'offline']);
-      const nextState = allowed.has(body.state) ? body.state : 'offline';
-      const names = Array.isArray(body.playerNames)
-        ? body.playerNames.filter(n => typeof n === 'string').slice(0, 50).map(n => n.slice(0, 32))
-        : [];
-      heartbeatState = {
-        state: nextState,
-        uptimeSeconds: Number.isFinite(body.uptimeSeconds) ? body.uptimeSeconds : 0,
-        playersOnline: Number.isFinite(body.playersOnline) ? body.playersOnline : null,
-        playerNames: names,
-        maxPlayers: Number.isFinite(body.maxPlayers) ? body.maxPlayers : DEFAULT_MAX_PLAYERS,
-        tunnelPingMs: Number.isFinite(body.tunnelPingMs) ? body.tunnelPingMs : null,
-        message: typeof body.message === 'string' ? body.message.slice(0, 120) : '',
-        updatedAt: Date.now()
-      };
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true }));
-    } catch {
-      res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Invalid JSON' }));
+    if (req.method==='POST' && url==='/api/heartbeat') {
+      if(!secret || req.headers['x-heartbeat-secret']!==secret) return json(res,401,{error:'Unauthorized'});
+      let size=0; const parts=[];
+      for await(const chunk of req){
+        if((size+=chunk.length)>8192) return json(res,413,{error:'Body too large'});
+        parts.push(chunk);
+      }
+      const b=JSON.parse(Buffer.concat(parts).toString());
+      if(!['online','starting','offline'].includes(b?.state)) return json(res,400,{error:'Invalid state'});
+      const online=b.state==='online';
+      signal={source:'heartbeat',updatedAt:Date.now(),state:b.state,
+        uptimeSeconds: Number.isSafeInteger(b.uptimeSeconds)&&b.uptimeSeconds>=0?b.uptimeSeconds:0,
+        playersOnline: online && Number.isInteger(b.playersOnline)?Math.max(0,b.playersOnline):0,
+        playerNames:online && Array.isArray(b.playerNames)?b.playerNames.filter(n=>typeof n==='string').slice(0,50).map(n=>n.slice(0,32)):[],
+        maxPlayers:Number.isInteger(b.maxPlayers)&&b.maxPlayers>0?b.maxPlayers:max,
+        tunnelPingMs:online && Number.isFinite(b.tunnelPingMs)?b.tunnelPingMs:null};
+      return json(res,200,{ok:true});
     }
-    return;
-  }
-
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Not Found');
+    json(res,404,{error:'Not found'});
+  } catch { if(!res.headersSent) json(res,400,{error:'Bad request'}); }
 });
-
-server.listen(PORT, () => {
-  console.log(`Site de status rodando em http://localhost:${PORT}`);
-});
+if(require.main===module) server.listen(Number(process.env.PORT)||3000,process.env.RENDER?'0.0.0.0':'127.0.0.1',()=>console.log('ReloadMine • porta '+server.address().port));
+module.exports=server;
