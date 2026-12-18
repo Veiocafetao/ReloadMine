@@ -1,37 +1,158 @@
-const {test}=require('node:test');
-const assert=require('node:assert/strict');
-const http=require('node:http');
-test('Página pública, API, sinal do jogo e isolamento',async t=>{
-  const probe=http.createServer((req,res)=>{
-    assert.equal(req.url,'/v1/join');
-    res.end(JSON.stringify({protocol:2259,players:4,maxPlayers:10}));
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+test('Página pública, API, sinal do jogo e isolamento', async (t) => {
+  const probe = http.createServer((req, res) => {
+    assert.equal(req.url, '/v1/join');
+    res.end(JSON.stringify({ protocol: 2259, players: 4, maxPlayers: 10 }));
   });
-  const bind=server=>new Promise(resolve=>{
-    server.listen(0,'127.0.0.1',()=>resolve(server.address().port));
-    t.after(()=>server.close());
+  const bind = (server) =>
+    new Promise((resolve) => {
+      server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+      t.after(() => server.close());
+    });
+  process.env.MC_HOST = '127.0.0.1';
+  process.env.MC_PORT = String(await bind(probe));
+  process.env.HEARTBEAT_SECRET = 'fixture';
+  const root = 'http://127.0.0.1:' + (await bind(require('./server')));
+  const get = async (url) => fetch(root + url);
+  const status = async () => (await get('/api/status')).json();
+  const html = await (await get('/')).text();
+  assert.ok(
+    html.includes('minecraft://?addExternalServer=ReloadMine|127.0.0.1:' + process.env.MC_PORT),
+  );
+  assert.match(html, /<link rel="icon"[^>]+href="\/reload-64.png"/);
+  assert.equal((await get('/favicon.ico')).headers.get('content-type'), 'image/png');
+  for (const file of [
+    '/site.js',
+    '/site.css',
+    '/reload-64.png',
+    '/reload-180.png',
+    '/reload-800.webp',
+    '/reload-1254.webp',
+    '/barlow.woff2',
+    '/reload.png',
+    '/coroa.svg',
+    '/healthz',
+  ])
+    assert.equal((await get(file)).status, 200);
+  for (const file of ['/admin', '/api/chat', '/server.js', '/monitor-config.json'])
+    assert.equal((await get(file)).status, 404);
+  assert.equal((await status()).playersOnline, 4);
+  const send = (value, secret = 'fixture') =>
+    fetch(root + '/api/heartbeat', {
+      method: 'POST',
+      headers: { 'x-heartbeat-secret': secret },
+      body: JSON.stringify(value),
+    });
+  assert.equal((await send({}, 'invalid')).status, 401);
+  assert.equal((await send({ state: 'bad' })).status, 400);
+  assert.equal(
+    (
+      await send({
+        state: 'online',
+        playersOnline: 1,
+        playerNames: ['Teste'],
+        inventory: ['x'],
+        chat: 'private',
+      })
+    ).status,
+    200,
+  );
+  const data = await status();
+  assert.equal(data.source, 'heartbeat');
+  assert.deepEqual(data.playerNames, ['Teste']);
+  assert.equal(data.chat, undefined);
+  assert.equal(data.inventory, undefined);
+  await send({ state: 'offline', playerNames: ['Teste'] });
+  assert.deepEqual((await status()).playerNames, []);
+});
+test('Interações de entrada, cópia, gráfico, guia e falhas de rede', async () => {
+  const vm = require('node:vm'),
+    fs = require('node:fs');
+  const html = fs.readFileSync(__dirname + '/public/index.html', 'utf8');
+  const script = fs.readFileSync(__dirname + '/public/site.js', 'utf8');
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, new Set(ids).size);
+  for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(target));
+  const make = () => ({
+    dataset: {},
+    children: [],
+    classList: { add() {}, remove() {} },
+    setAttribute(k, v) {
+      this[k] = v;
+    },
+    toggleAttribute(k, v) {
+      this[k] = v;
+    },
+    replaceChildren() {
+      this.children = [];
+    },
+    append(n) {
+      this.children.push(n);
+    },
+    addEventListener(k, f) {
+      this[k] = f;
+    },
   });
-  process.env.MC_HOST='127.0.0.1';
-  process.env.MC_PORT=String(await bind(probe));
-  process.env.HEARTBEAT_SECRET='fixture';
-  const root='http://127.0.0.1:'+await bind(require('./server'));
-  const get=async url=>fetch(root+url);
-  const status=async()=> (await get('/api/status')).json();
-  const html=await (await get('/')).text();
-  assert.ok(html.includes('minecraft://?addExternalServer=ReloadMine|127.0.0.1:'+process.env.MC_PORT));
-  assert.match(html,/<link rel="icon"[^>]+href="\/reload.png"/);
-  assert.equal((await get('/favicon.ico')).headers.get('content-type'),'image/png');
-  for(const file of ['/site.js','/site.css','/reload.png','/coroa.svg','/healthz'])assert.equal((await get(file)).status,200);
-  for(const file of ['/admin','/api/chat','/server.js','/monitor-config.json'])assert.equal((await get(file)).status,404);
-  assert.equal((await status()).playersOnline,4);
-  const send=(value,secret='fixture')=>fetch(root+'/api/heartbeat',{method:'POST',headers:{'x-heartbeat-secret':secret},body:JSON.stringify(value)});
-  assert.equal((await send({},'invalid')).status,401);
-  assert.equal((await send({state:'bad'})).status,400);
-  assert.equal((await send({state:'online',playersOnline:1,playerNames:['Teste'],inventory:['x'],chat:'private'})).status,200);
-  const data=await status();
-  assert.equal(data.source,'heartbeat');
-  assert.deepEqual(data.playerNames,['Teste']);
-  assert.equal(data.chat,undefined);
-  assert.equal(data.inventory,undefined);
-  await send({state:'offline',playerNames:['Teste']});
-  assert.deepEqual((await status()).playerNames,[]);
+  const elements = Object.fromEntries(ids.map((i) => [i, make()]));
+  for (const i of ['host', 'port'])
+    elements[i].textContent = html
+      .split('id="' + i + '">')[1]
+      .split('<')[0]
+      .trim();
+  elements.tabs.children = [make(), make()];
+  const buttons = ['host', 'port', 'both'].map((copy) => ({ ...make(), dataset: { copy } }));
+  let clipboard;
+  const doc = {
+    ...make(),
+    body: make(),
+    createElement: make,
+    getElementById: (id) => elements[id],
+    querySelectorAll: () => buttons,
+  };
+  const ctx = {
+    document: doc,
+    setInterval() {},
+    setTimeout() {},
+    clearTimeout() {},
+    performance,
+    AbortSignal,
+    matchMedia: () => ({ matches: true }),
+    navigator: {
+      clipboard: {
+        writeText: (s) => {
+          clipboard = s;
+        },
+      },
+    },
+    fetch: async () => {
+      throw Error();
+    },
+  };
+  vm.runInNewContext(script, ctx);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(elements.state.textContent, 'Sem confirmação');
+  await buttons[2].click();
+  assert.equal(clipboard, 'psychic-celebrity.tun.ply.gg:19132');
+  elements.play.click();
+  assert.equal(elements.fallback.hidden, false);
+  elements.tabs.children[1].onclick();
+  assert.match(elements.device.textContent, /Windows/);
+  for (const n of [125, 175])
+    ctx.render({
+      state: 'online',
+      source: 'heartbeat',
+      playersOnline: 1,
+      maxPlayers: 30,
+      updatedAt: n,
+      tunnelPingMs: n,
+      playerNames: ['<teste>'],
+    });
+  assert.equal(elements.avg.textContent, '150 ms');
+  assert.equal(elements.min.textContent, '125 ms');
+  assert.equal(elements.players.children[0].textContent, '<teste>');
+  ctx.render({ state: 'offline', source: 'heartbeat', updatedAt: 200 });
+  assert.equal(elements.players.children.length, 0);
+  assert.equal(elements.state.textContent, 'Offline');
 });
