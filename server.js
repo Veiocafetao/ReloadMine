@@ -20,6 +20,7 @@ for (const [url, type] of Object.entries({
   '/reload-800.webp': 'image/webp',
   '/barlow.woff2': 'font/woff2',
   '/dm-sans.woff2': 'font/woff2',
+  '/space-grotesk.woff2': 'font/woff2',
   '/instrument-serif.woff2': 'font/woff2',
   '/instrument-serif-italic.woff2': 'font/woff2',
   '/site.css': 'text/css; charset=utf-8',

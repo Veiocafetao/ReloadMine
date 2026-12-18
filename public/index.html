@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f7f3eb" />
+    <meta name="theme-color" content="#191620" />
     <title>ReloadMine • Servidor de Minecraft Bedrock</title>
     <meta
       name="description"
@@ -20,7 +20,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="/reload-64.png" />
     <link rel="apple-touch-icon" href="/reload-180.png" />
     <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/site.css" />
     <script src="/site.js" defer></script>
   </head>
@@ -48,22 +48,16 @@
     <main class="container">
       <section id="servidor" class="hero" aria-labelledby="titulo">
         <div class="hero-content">
+          <p class="game-label">Minecraft Bedrock <span>Survival multiplayer</span></p>
+          <h1 id="titulo">Reload<span>Mine</span></h1>
+          <p class="intro">Jogue, conquiste e faça amigos.</p>
           <div class="live">
             <strong id="state" role="status">Consultando</strong>
             <a href="#mundo"><span id="count">—</span> <span id="cap">/ 30</span> jogadores</a>
           </div>
-          <h1 id="titulo">
-            Um mundo para<br class="desktop-break" />
-            jogar <em>juntos.</em>
-          </h1>
-          <p class="intro">
-            Explore, construa e faça parte do ReloadMine. Nosso survival de Minecraft Bedrock para jogar
-            com a comunidade no celular ou no PC.
-          </p>
           <div class="connect" aria-label="Dados de conexão">
             <div class="connection-title">
-              <strong>Entre no servidor</strong>
-              <span>Minecraft Bedrock</span>
+              <strong>Conexão ao servidor</strong><a href="#guia">Ajuda para entrar</a>
             </div>
             <div class="fields">
               <button data-copy="host" id="copyIp" title="Copiar endereço">
@@ -120,8 +114,7 @@
       <section class="world-report" id="mundo" aria-labelledby="mundo-titulo">
         <div class="section-header">
           <div>
-            <p class="section-caption">Status do servidor</p>
-            <h2 id="mundo-titulo">A vida no Meu Mapinha</h2>
+            <h2 id="mundo-titulo">Status do servidor</h2>
           </div>
           <p id="time" class="last-update">Buscando sinal</p>
         </div>
@@ -175,7 +168,6 @@
 
       <section id="guia" class="guide" aria-labelledby="como">
         <div class="guide-intro">
-          <p class="section-caption">Acesso manual</p>
           <h2 id="como">Como entrar</h2>
           <p>Adicione o servidor uma vez e ele ficará salvo no seu Minecraft.</p>
           <div id="tabs" role="group" aria-label="Escolha o dispositivo">

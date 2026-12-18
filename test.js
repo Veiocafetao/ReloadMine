@@ -32,6 +32,7 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
     '/reload-1254.webp',
     '/barlow.woff2',
     '/dm-sans.woff2',
+    '/space-grotesk.woff2',
     '/instrument-serif.woff2',
     '/instrument-serif-italic.woff2',
     '/reload.png',
