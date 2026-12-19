@@ -10,6 +10,7 @@ const allowed = new Set([
   "promote",
   "demote",
   "remove",
+  "enchant",
   "give",
   "setSkin",
   "broadcast",
@@ -23,6 +24,23 @@ const validId = (id) =>
   !/[\x00-\x1f\x7f]/.test(id);
 const digest = (value) =>
   crypto.createHash("sha256").update(value).digest("hex");
+function validEnchantments(entries) {
+  return (
+    Array.isArray(entries) &&
+    entries.length <= 20 &&
+    entries.every(
+      (e) =>
+        e &&
+        typeof e.id === "string" &&
+        /^(?:minecraft:)?[a-z0-9_]{1,80}$/.test(e.id) &&
+        Number.isInteger(e.level) &&
+        e.level >= 1 &&
+        e.level <= 255,
+    ) &&
+    new Set(entries.map((e) => e.id.replace(/^minecraft:/, ""))).size ===
+      entries.length
+  );
+}
 
 function same(a, b) {
   const first = Buffer.from(String(a || "")),
@@ -328,6 +346,7 @@ function createAdminService(env = process.env) {
         "promote",
         "demote",
         "remove",
+        "enchant",
         "give",
         "privateMessage",
       ].includes(data.action) &&
@@ -348,20 +367,7 @@ function createAdminService(env = process.env) {
         return reply(res, 400, {
           error: "Item ou quantidade inválida (1 a 64).",
         });
-      if (
-        !Array.isArray(enchantments) ||
-        enchantments.length > 20 ||
-        enchantments.some(
-          (e) =>
-            !e ||
-            typeof e.id !== "string" ||
-            !/^(?:minecraft:)?[a-z0-9_]{1,80}$/.test(e.id) ||
-            !Number.isInteger(e.level) ||
-            e.level < 1 ||
-            e.level > 255,
-        ) ||
-        new Set(enchantments.map((e) => e.id)).size !== enchantments.length
-      )
+      if (!validEnchantments(enchantments))
         return reply(res, 400, { error: "Encantamentos inválidos." });
       payload = {
         itemId,
@@ -397,6 +403,25 @@ function createAdminService(env = process.env) {
           error: "Use uma skin PNG 64×64, 64×32, 128×128 ou 128×64.",
         });
       payload = { png };
+    }
+    if (data.action === "enchant") {
+      const { slot, signature, enchantments } = data.payload || {};
+      const item = p.items?.find((item) => item.slot === slot);
+      if (
+        !item ||
+        !/^[a-f0-9]{16}$/.test(signature || "") ||
+        signature !== item.signature
+      )
+        return reply(res, 409, {
+          error: "O inventário mudou. Selecione o item novamente.",
+        });
+      if (!validEnchantments(enchantments))
+        return reply(res, 400, { error: "Encantamentos inválidos." });
+      payload = {
+        slot,
+        signature,
+        enchantments: enchantments.map(({ id, level }) => ({ id, level })),
+      };
     }
     if (data.action === "remove") {
       const { slot, quantity, signature } = data.payload || {};

@@ -269,6 +269,68 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
       { id: "unbreaking", level: 3 },
     ],
   });
+  await post(
+    "/api/mod-agent/sync",
+    {
+      ...snapshot,
+      results: delivery.commands.map((c) => ({ id: c.id, ok: true })),
+    },
+    agentHeaders,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "enchant",
+          payload: { slot: 0, signature: "b".repeat(16), enchantments: [] },
+        },
+        auth,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "enchant",
+          payload: {
+            slot: 0,
+            signature: "a".repeat(16),
+            enchantments: [{ id: "power", level: 0 }],
+          },
+        },
+        auth,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "enchant",
+          payload: { slot: 0, signature: "a".repeat(16), enchantments: [] },
+        },
+        auth,
+      )
+    ).status,
+    202,
+  );
+  const editing = await (
+    await post("/api/mod-agent/sync", snapshot, agentHeaders)
+  ).json();
+  assert.deepEqual(editing.commands[0].payload, {
+    slot: 0,
+    signature: "a".repeat(16),
+    enchantments: [],
+  });
   assert.equal((await post("/api/admin/logout", {}, auth)).status, 200);
   assert.equal(
     (await fetch(base + "/api/admin/state", { headers: auth })).status,

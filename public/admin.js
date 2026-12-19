@@ -664,6 +664,20 @@ function drawProfile(p) {
     };
     controls.append(field, remove);
     detail.append(controls);
+    const edit = element(
+      'button',
+      'Editar encantamentos',
+      'edit-enchantment-button',
+    );
+    const id = item.id.includes(':') ? item.id : 'minecraft:' + item.id;
+    edit.disabled =
+      remove.disabled ||
+      !(
+        current.itemOptions?.[id]?.enchantments.length ||
+        item.enchantments?.length
+      );
+    edit.onclick = () => openEditEnchantments(p, item);
+    detail.append(edit);
     if (selectedSignature !== item.signature)
       detail.append(
         element('p', 'O slot mudou. Selecione novamente.', 'hint muted'),
@@ -805,6 +819,167 @@ function openInventoryComparison(player) {
   document.body.append(dialog);
   dialog.showModal();
 }
+function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
+  const id = itemId.includes(':') ? itemId : 'minecraft:' + itemId;
+  const existing = new Map(
+    initial.map(([id, level]) => [id.replace(/^minecraft:/, ''), level]),
+  );
+  const options = current.itemOptions?.[id];
+  const allowed = new Set(
+    (options?.enchantments || []).map((id) => id.replace(/^minecraft:/, '')),
+  );
+  const types = (current.enchantmentTypes || []).filter(
+    (type) =>
+      allowed.has(type.id.replace(/^minecraft:/, '')) ||
+      existing.has(type.id.replace(/^minecraft:/, '')),
+  );
+  for (const [name, level] of existing)
+    if (!types.some((type) => type.id.replace(/^minecraft:/, '') === name))
+      types.push({ id: name, maxLevel: level });
+  const selected = new Map();
+  const node = element('details', null, 'enchantment-editor');
+  const title = element('summary', 'Encantamentos');
+  const list = element('div', null, 'enchantment-choices');
+  node.append(title, list);
+  for (const type of types) {
+    const key = type.id.replace(/^minecraft:/, '');
+    const row = element('div', null, 'enchantment-choice');
+    const label = element('label');
+    const checkbox = element('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = existing.has(key);
+    const name = enchantNames[key] || key.replaceAll('_', ' ');
+    label.append(checkbox, element('span', name));
+    const level = element('select');
+    level.setAttribute('aria-label', 'Nível de ' + name);
+    for (let i = 1; i <= type.maxLevel; i++)
+      level.append(new Option('Nível ' + i, i));
+    const initialLevel = existing.get(key);
+    if (initialLevel > type.maxLevel)
+      level.append(new Option('Atual · ' + initialLevel, initialLevel));
+    if (initialLevel) level.value = String(initialLevel);
+    const update = () => {
+      level.disabled = !checkbox.checked;
+      if (checkbox.checked) selected.set(type.id, Number(level.value));
+      else selected.delete(type.id);
+      title.textContent =
+        'Encantamentos' +
+        (selected.size ? ' · ' + selected.size + ' selecionado(s)' : '');
+      onChange(selected.size);
+    };
+    checkbox.onchange = level.onchange = update;
+    row.append(label, level);
+    list.append(row);
+    update();
+  }
+  if (!types.length)
+    list.append(
+      element(
+        'p',
+        options
+          ? 'Este item não aceita encantamentos.'
+          : 'As opções deste ID ainda não estão disponíveis. O servidor valida o item ao salvar.',
+        'muted',
+      ),
+    );
+  else
+    list.append(
+      element(
+        'p',
+        'Marque para adicionar, escolha o nível ou desmarque para remover. O Minecraft valida a compatibilidade antes de salvar.',
+        'muted',
+      ),
+    );
+  return {
+    node,
+    values: () => [...selected].map(([id, level]) => ({ id, level })),
+  };
+}
+function openEditEnchantments(player, item) {
+  const dialog = element(
+    'dialog',
+    null,
+    'give-dialog edit-enchantments-dialog',
+  );
+  const head = element('div', null, 'section-heading');
+  const close = element('button', 'Fechar');
+  close.onclick = () => dialog.close();
+  head.append(element('h2', 'Editar encantamentos'), close);
+  const preview = element('div', null, 'chosen-item');
+  preview.append(
+    icon(item),
+    element('strong', itemName(item)),
+    element(
+      'small',
+      player.name +
+        ' · ' +
+        (typeof item.slot === 'number'
+          ? 'Slot ' + (item.slot + 1)
+          : gearNames[item.slot]),
+    ),
+  );
+  const editor = enchantmentEditor(item.id, item.enchantments || [], (count) =>
+    preview.classList.toggle('enchanted-preview', count > 0),
+  );
+  editor.node.open = true;
+  const form = element('form', null, 'edit-enchantments-form');
+  const save = element('button', 'Salvar encantamentos', 'primary');
+  save.type = 'submit';
+  const note = element(
+    'p',
+    'A alteração será aplicada ao item deste slot. Desmarque todos para remover os encantamentos.',
+    'muted',
+  );
+  note.setAttribute('role', 'status');
+  form.append(preview, editor.node, save, note);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (actionInProgress) return;
+    const target = current?.players.find((p) => p.id === player.id);
+    const latest = target?.items?.find((i) => i.slot === item.slot);
+    if (!current?.live || !target?.online) {
+      note.textContent = 'Servidor ou jogador offline.';
+      return;
+    }
+    if (!latest || latest.signature !== item.signature) {
+      note.textContent =
+        'O item mudou. Feche esta janela e selecione o slot novamente.';
+      save.disabled = true;
+      return;
+    }
+    const enchantments = editor.values();
+    const description =
+      enchantments
+        .map(
+          (e) =>
+            (enchantNames[e.id.replace(/^minecraft:/, '')] || e.id) +
+            ' ' +
+            e.level,
+        )
+        .join(', ') || 'nenhum';
+    save.disabled = true;
+    note.textContent = 'Aguardando confirmação do servidor…';
+    const success = await runAction(
+      target,
+      'enchant',
+      'Salvar os encantamentos (' +
+        description +
+        ') de ' +
+        itemName(item) +
+        ' para',
+      { slot: item.slot, signature: item.signature, enchantments },
+    );
+    if (success) dialog.close();
+    else {
+      save.disabled = false;
+      note.textContent = $('message').textContent;
+    }
+  };
+  dialog.append(head, form);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function openGive(player) {
   const dialog = element('dialog', null, 'give-dialog');
   const head = element('div', null, 'section-heading');
@@ -847,10 +1022,9 @@ function openGive(player) {
   quantity.required = true;
   const quantityLabel = element('label', 'Quantidade');
   quantityLabel.append(quantity);
-  const enchantmentEditor = element('details', null, 'enchantment-editor');
-  const enchantmentTitle = element('summary', 'Encantamentos');
-  const enchantmentList = element('div', null, 'enchantment-choices');
-  enchantmentEditor.append(enchantmentTitle, enchantmentList);
+  const enchantmentContainer = element('div', null, 'enchantment-container');
+  let editor = enchantmentEditor('');
+  enchantmentContainer.append(editor.node);
   const send = element('button', 'Entregar ao jogador', 'primary');
   send.type = 'submit';
   send.disabled = true;
@@ -862,26 +1036,17 @@ function openGive(player) {
   note.setAttribute('role', 'status');
   let chosenId = '',
     page = 0;
-  const selectedEnchantments = new Map();
   function selectItem(value) {
     const id = value.trim();
     if (chosenId === id) return;
     chosenId = id;
-    selectedEnchantments.clear();
     chosen.classList.remove('enchanted-preview');
-    enchantmentTitle.textContent = 'Encantamentos';
     chosen.replaceChildren();
-    enchantmentList.replaceChildren();
     send.disabled = !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id);
     if (send.disabled) {
       chosen.textContent = 'Informe o ID completo ou selecione um item.';
-      enchantmentList.append(
-        element(
-          'p',
-          'Selecione um item para consultar os encantamentos.',
-          'muted',
-        ),
-      );
+      editor = enchantmentEditor('');
+      enchantmentContainer.replaceChildren(editor.node);
       return;
     }
     chosen.append(
@@ -894,65 +1059,10 @@ function openGive(player) {
     quantity.value = String(
       Math.min(Number(quantity.value) || 1, Number(quantity.max)),
     );
-    if (!options) {
-      enchantmentList.append(
-        element(
-          'p',
-          'As opções deste ID ainda não estão disponíveis. O servidor valida o item ao entregar.',
-          'muted',
-        ),
-      );
-      return;
-    }
-    const types = (current.enchantmentTypes || []).filter((type) =>
-      options.enchantments.includes(type.id),
+    editor = enchantmentEditor(id, [], (count) =>
+      chosen.classList.toggle('enchanted-preview', count > 0),
     );
-    if (!types.length) {
-      enchantmentList.append(
-        element('p', 'Este item não aceita encantamentos.', 'muted'),
-      );
-      return;
-    }
-    for (const type of types) {
-      const row = element('div', null, 'enchantment-choice');
-      const label = element('label');
-      const checkbox = element('input');
-      checkbox.type = 'checkbox';
-      const name =
-        enchantNames[type.id.replace(/^minecraft:/, '')] ||
-        type.id.replaceAll('_', ' ');
-      label.append(checkbox, element('span', name));
-      const level = element('select');
-      level.setAttribute('aria-label', 'Nível de ' + name);
-      for (let i = 1; i <= type.maxLevel; i++)
-        level.append(new Option('Nível ' + i, i));
-      level.disabled = true;
-      const update = () => {
-        level.disabled = !checkbox.checked;
-        if (checkbox.checked)
-          selectedEnchantments.set(type.id, Number(level.value));
-        else selectedEnchantments.delete(type.id);
-        enchantmentTitle.textContent =
-          'Encantamentos' +
-          (selectedEnchantments.size
-            ? ' · ' + selectedEnchantments.size + ' selecionado(s)'
-            : '');
-        chosen.classList.toggle(
-          'enchanted-preview',
-          selectedEnchantments.size > 0,
-        );
-      };
-      checkbox.onchange = level.onchange = update;
-      row.append(label, level);
-      enchantmentList.append(row);
-    }
-    enchantmentList.append(
-      element(
-        'p',
-        'A compatibilidade entre os encantamentos selecionados será confirmada pelo jogo antes da entrega.',
-        'muted',
-      ),
-    );
+    enchantmentContainer.replaceChildren(editor.node);
   }
   function draw() {
     const normalize = (value) =>
@@ -1017,7 +1127,7 @@ function openGive(player) {
   idInput.oninput = () => {
     selectItem(idInput.value);
   };
-  form.append(chosen, quantityLabel, idLabel, enchantmentEditor, send, note);
+  form.append(chosen, quantityLabel, idLabel, enchantmentContainer, send, note);
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (actionInProgress) return;
@@ -1029,10 +1139,7 @@ function openGive(player) {
     if (!idInput.reportValidity() || !quantity.reportValidity() || !chosenId)
       return;
     send.disabled = true;
-    const enchantments = [...selectedEnchantments].map(([id, level]) => ({
-      id,
-      level,
-    }));
+    const enchantments = editor.values();
     const description = enchantments
       .map(
         (entry) =>

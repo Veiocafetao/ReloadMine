@@ -1529,3 +1529,30 @@ footer a {
 .enchanted-preview .item-sprite {
   filter: drop-shadow(0 0 7px #bd8bf9);
 }
+.enchantment-container {
+  grid-column: 1/-1;
+}
+.detail > .edit-enchantment-button {
+  grid-column: 1/-1;
+  margin-top: 10px;
+  color: #e4c2ff;
+  border-color: #795493;
+  background: #402b50;
+}
+.edit-enchantments-form {
+  display: grid;
+  gap: 17px;
+}
+.edit-enchantments-form > .chosen-item {
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #191321;
+}
+.edit-enchantments-form > .primary {
+  padding: 12px;
+  font-weight: 700;
+}
+.edit-enchantments-form .chosen-item small {
+  margin-top: 4px;
+}
