@@ -197,6 +197,10 @@ function createAdminService(env = process.env) {
           at,
           pending,
           skin,
+          lastJoinAt,
+          lastLeaveAt,
+          inventoryAt,
+          previousInventory,
         } = player;
         return {
           id,
@@ -216,6 +220,10 @@ function createAdminService(env = process.env) {
           at,
           pending: !!pending,
           skin,
+          lastJoinAt,
+          lastLeaveAt,
+          inventoryAt,
+          previousInventory,
         };
       });
     let entries = latest.entries;

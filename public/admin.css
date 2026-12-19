@@ -1144,3 +1144,314 @@ footer a {
 .chosen-item strong {
   font-size: 14px;
 }
+.profile-hero {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 23px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+.profile-summary {
+  min-width: 0;
+}
+.profile-summary .profile-data {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 15px;
+}
+.profile-summary .controls {
+  margin: 15px 0 0;
+}
+.profile-summary .profile-header {
+  align-items: flex-start;
+}
+.profile-summary .profile-header h3 {
+  font-size: clamp(22px, 2.5vw, 31px);
+}
+.character-card {
+  border: 1px solid #5b4368;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 45% 35%, #63417488, transparent 70%), #20182c;
+  padding: 12px;
+}
+.character-stage {
+  position: relative;
+  min-height: 252px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-right: 24px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, #ad84cb09 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, #ad84cb09 31px 32px);
+}
+.character-stage:after {
+  content: '';
+  position: absolute;
+  bottom: 12px;
+  left: 23px;
+  width: 112px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0b0716aa;
+  filter: blur(5px);
+}
+.character-stage canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 156px;
+  height: 234px;
+  image-rendering: pixelated;
+  filter: drop-shadow(6px 8px 2px #0d071a66);
+}
+.character-equipment {
+  position: absolute;
+  right: 0;
+  top: 16px;
+  display: grid;
+  gap: 8px;
+  width: 32px;
+  z-index: 2;
+}
+.character-equipment .slot-number {
+  display: none;
+}
+.character-views {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+.character-views button {
+  flex: 1;
+  font-size: 11px;
+  padding: 6px 4px;
+  background: #22192d;
+}
+.character-views button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #a47c51;
+  background: #443027;
+}
+.character-model {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 9px;
+  cursor: pointer;
+}
+.character-model input {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--gold);
+}
+.compare-button {
+  font-size: 12px;
+  padding: 8px 10px;
+}
+.durability-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #15121b;
+  accent-color: var(--green);
+}
+.durability-meter::-webkit-progress-bar {
+  background: #15121b;
+  border-radius: 5px;
+}
+.durability-meter::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 5px;
+}
+.durability-meter::-moz-progress-bar {
+  background: var(--green);
+  border-radius: 5px;
+}
+.slot .durability-meter {
+  position: absolute;
+  bottom: 3px;
+  left: 10%;
+  width: 80%;
+  height: 3px;
+  pointer-events: none;
+}
+.slot:has(.durability-meter) .amount {
+  bottom: 6px;
+}
+.enchanted {
+  background: linear-gradient(135deg, #654483, #30213f);
+}
+.enchanted .item-sprite {
+  filter: drop-shadow(0 0 4px #bf85f9aa);
+}
+.enchantment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.enchantment {
+  display: inline-block;
+  background: #483056;
+  border: 1px solid #78558f;
+  color: #e7c6ff;
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.comparison-dialog {
+  width: min(1050px, calc(100% - 24px));
+}
+.snapshot-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.snapshot {
+  min-width: 0;
+  background: #18131f;
+  padding: 13px;
+  border: 1px solid #493751;
+  border-radius: 11px;
+}
+.snapshot h3 {
+  font-size: 18px;
+}
+.snapshot > p {
+  margin: 6px 0 13px;
+}
+.snapshot .gear-row {
+  max-width: 260px;
+}
+.snapshot-slot {
+  cursor: default;
+}
+.snapshot-slot.slot-changed {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px #f8c66b44;
+  background: #493629;
+}
+.inventory-changes {
+  margin-top: 22px;
+}
+.inventory-changes h3 {
+  margin-bottom: 11px;
+  font-size: 20px;
+}
+.inventory-change {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr) 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  font-size: 13px;
+}
+.inventory-change > strong {
+  color: var(--gold);
+  font-size: 12px;
+}
+.change-item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 3px 9px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.change-item .item-sprite {
+  width: 32px;
+  height: 32px;
+  grid-row: 1/4;
+}
+.change-item small {
+  color: var(--muted);
+  font-size: 11px;
+  grid-column: 2;
+}
+.change-item span:only-child {
+  grid-column: 1/-1;
+}
+.change-arrow {
+  color: var(--muted);
+  text-align: center;
+}
+@media (max-width: 1100px) and (min-width: 821px) {
+  .profile-hero {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 15px;
+  }
+  .character-stage canvas {
+    width: 126px;
+    height: 189px;
+  }
+  .character-stage {
+    min-height: 224px;
+  }
+  .character-equipment {
+    width: 27px;
+  }
+  .profile-summary .profile-header .avatar {
+    display: none;
+  }
+  .profile-summary .profile-data {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .profile-hero {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+  .character-card {
+    max-width: none;
+  }
+  .character-stage {
+    min-height: 220px;
+    max-width: 240px;
+    margin: auto;
+  }
+  .character-stage canvas {
+    width: 144px;
+    height: 216px;
+  }
+  .character-views,
+  .character-model {
+    max-width: 210px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .profile-summary .profile-data {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .snapshot-pair {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .inventory-change {
+    grid-template-columns: 56px minmax(0, 1fr) 14px minmax(0, 1fr);
+    gap: 5px;
+  }
+  .change-item {
+    grid-template-columns: 1fr;
+  }
+  .change-item small {
+    grid-column: 1;
+  }
+  .change-item .item-sprite {
+    grid-row: auto;
+  }
+  .comparison-dialog {
+    padding: 15px;
+  }
+  .comparison-dialog h2 {
+    font-size: 21px;
+  }
+}

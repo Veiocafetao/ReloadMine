@@ -35,6 +35,7 @@ for (const [url, type] of Object.entries({
   "/admin": "text/html; charset=utf-8",
   "/admin.css": "text/css; charset=utf-8",
   "/admin.js": "text/javascript; charset=utf-8",
+  "/admin-player.js": "text/javascript; charset=utf-8",
   "/item-icons.js": "text/javascript; charset=utf-8",
   "/item-icons.css": "text/css; charset=utf-8",
   "/item-atlas.png": "image/png",

@@ -72,6 +72,9 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
         name: "Teste",
         online: true,
         role: "member",
+        lastJoinAt: 1000,
+        lastLeaveAt: 2000,
+        previousInventory: { at: 500, items: [] },
         items: [
           { slot: 0, id: "water_bucket", amount: 1, signature: "a".repeat(16) },
         ],
@@ -92,6 +95,9 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
     await fetch(base + "/api/admin/state", { headers: auth })
   ).json();
   assert.equal(state.entries[0].text, events[0].text);
+  assert.deepEqual(state.players[0].previousInventory, { at: 500, items: [] });
+  assert.equal(state.players[0].lastJoinAt, 1000);
+  assert.equal(state.players[0].lastLeaveAt, 2000);
   assert.equal(
     (
       await post(

@@ -17,6 +17,116 @@ const gearNames = {
   Feet: 'Pés',
   Offhand: 'Mão secundária',
 };
+const skinViews = new Map();
+const enchantNames = {
+  protection: 'Proteção',
+  fire_protection: 'Proteção contra fogo',
+  feather_falling: 'Peso-pena',
+  blast_protection: 'Proteção contra explosões',
+  projectile_protection: 'Proteção contra projéteis',
+  respiration: 'Respiração',
+  aqua_affinity: 'Afinidade aquática',
+  thorns: 'Espinhos',
+  depth_strider: 'Passos profundos',
+  frost_walker: 'Passos gelados',
+  binding: 'Maldição da ligação',
+  binding_curse: 'Maldição da ligação',
+  sharpness: 'Afiação',
+  smite: 'Julgamento',
+  bane_of_arthropods: 'Ruína dos artrópodes',
+  knockback: 'Repulsão',
+  fire_aspect: 'Aspecto flamejante',
+  looting: 'Pilhagem',
+  efficiency: 'Eficiência',
+  silk_touch: 'Toque suave',
+  unbreaking: 'Durabilidade',
+  fortune: 'Fortuna',
+  power: 'Força',
+  punch: 'Impacto',
+  flame: 'Chama',
+  infinity: 'Infinidade',
+  luck_of_the_sea: 'Sorte do mar',
+  lure: 'Isca',
+  loyalty: 'Lealdade',
+  impaling: 'Penetração',
+  riptide: 'Correnteza',
+  channeling: 'Canalização',
+  multishot: 'Tiro múltiplo',
+  piercing: 'Perfuração',
+  quick_charge: 'Carga rápida',
+  mending: 'Remendo',
+  vanishing: 'Maldição do desaparecimento',
+  vanishing_curse: 'Maldição do desaparecimento',
+  soul_speed: 'Velocidade das almas',
+  swift_sneak: 'Passos furtivos',
+  density: 'Densidade',
+  breach: 'Ruptura',
+  wind_burst: 'Rajada de vento',
+};
+function durabilityMeter(item) {
+  const progress = element('progress', null, 'durability-meter');
+  progress.max = Math.max(1, item.durability.max);
+  progress.value = Math.max(0, item.durability.remaining);
+  progress.setAttribute('aria-label', 'Durabilidade de ' + itemName(item));
+  progress.title = item.durability.remaining + ' de ' + item.durability.max;
+  return progress;
+}
+function playerFigure(player) {
+  const figure = element('div', null, 'character-card');
+  const stage = element('div', null, 'character-stage');
+  const canvas = element('canvas');
+  canvas.width = 192;
+  canvas.height = 288;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute(
+    'aria-label',
+    player.skin
+      ? 'Skin de corpo inteiro de ' + player.name
+      : 'Personagem padrão · skin indisponível',
+  );
+  const equipment = element('div', null, 'character-equipment');
+  for (const [key, name] of Object.entries(gearNames)) {
+    const item = player.items?.find((item) => item.slot === key);
+    equipment.append(slot(item, key, name, player));
+  }
+  stage.append(canvas, equipment);
+  const view = skinViews.get(player.id) || {
+    back: false,
+    slim: player.skin?.model === 'slim',
+  };
+  skinViews.set(player.id, view);
+  const source = player.skin?.png
+    ? 'data:image/png;base64,' + player.skin.png
+    : '/default-skin.png';
+  const draw = () => renderPlayerSkin(canvas, source, view.back, view.slim);
+  const buttons = element('div', null, 'character-views');
+  for (const [label, back] of [
+    ['Frente', false],
+    ['Costas', true],
+  ]) {
+    const button = element('button', label);
+    button.setAttribute('aria-pressed', String(view.back === back));
+    button.onclick = () => {
+      view.back = back;
+      for (const item of buttons.children)
+        item.setAttribute('aria-pressed', String(item === button));
+      draw();
+    };
+    buttons.append(button);
+  }
+  const model = element('label', null, 'character-model');
+  const input = element('input');
+  input.type = 'checkbox';
+  input.checked = view.slim;
+  input.onchange = () => {
+    view.slim = input.checked;
+    draw();
+  };
+  model.append(input, element('span', 'Braços finos'));
+  figure.append(stage, buttons, model);
+  draw();
+  return figure;
+}
 function itemName(item) {
   return (
     item.label ||
@@ -93,6 +203,7 @@ function signOut() {
   selectedSlot = null;
   selectedSignature = null;
   profileKey = '';
+  skinViews.clear();
   $('login').hidden = false;
   $('dashboard').hidden = $('logout').hidden = true;
   $('password').value = '';
@@ -248,6 +359,8 @@ function drawPlayers() {
     p.muted,
     p.pending,
     p.skin?.at,
+    p.lastJoinAt,
+    p.lastLeaveAt,
     current.live,
     actionInProgress,
     selectedSlot,
@@ -257,6 +370,8 @@ function drawPlayers() {
     profileKey = key;
     drawProfile(p);
   }
+  const readAt = $('profileReadAt');
+  if (readAt) readAt.textContent = 'Última leitura · ' + time(p.seen);
 }
 function dataRow(label, value) {
   const row = element('div', label + ' ');
@@ -279,6 +394,8 @@ function slot(item, key, name, player) {
     box.append(element('small', String(key + 1), 'slot-number'));
   if (item) {
     box.append(icon(item));
+    if (item.enchantments?.length) box.classList.add('enchanted');
+    if (item.durability) box.append(durabilityMeter(item));
     if (item.amount > 1)
       box.append(element('span', String(item.amount), 'amount'));
   }
@@ -322,7 +439,9 @@ function drawProfile(p) {
       'chip' + (p.online ? ' online' : ''),
     ),
   );
-  profile.append(head);
+  const hero = element('div', null, 'profile-hero');
+  const summary = element('div', null, 'profile-summary');
+  summary.append(head);
   const skinTools = element('div', null, 'skin-tools');
   skinTools.append(
     element(
@@ -370,16 +489,34 @@ function drawProfile(p) {
   const uploadLabel = element('label', 'Importar skin PNG', 'upload-label');
   uploadLabel.append(upload);
   skinTools.append(uploadLabel);
-  profile.append(skinTools);
+  summary.append(skinTools);
   const info = element('div', null, 'profile-data');
   info.append(
     dataRow('Vida', p.hp),
     dataRow('Nível', p.level),
-    dataRow('Dimensão', p.dim),
+    dataRow(
+      'Dimensão',
+      { overworld: 'Mundo normal', nether: 'Nether', the_end: 'The End' }[
+        p.dim
+      ] || p.dim,
+    ),
     dataRow('Posição', Array.isArray(p.xyz) ? p.xyz.join(', ') : '—'),
-    dataRow('Modo', p.gamemode),
+    dataRow(
+      'Modo',
+      {
+        survival: 'Sobrevivência',
+        creative: 'Criativo',
+        adventure: 'Aventura',
+        spectator: 'Espectador',
+      }[p.gamemode] || p.gamemode,
+    ),
+    dataRow('Última entrada', time(p.lastJoinAt)),
+    dataRow('Última saída', time(p.lastLeaveAt)),
   );
-  profile.append(info);
+  summary.append(info);
+  const reading = element('p', 'Última leitura · ' + time(p.seen), 'muted');
+  reading.id = 'profileReadAt';
+  summary.append(reading);
   const controls = element('div', null, 'controls');
   const actions = [
     ['kick', 'Expulsar'],
@@ -411,7 +548,16 @@ function drawProfile(p) {
       'muted',
     ),
   );
-  profile.append(controls, heading);
+  summary.append(controls);
+  hero.append(playerFigure(p), summary);
+  profile.append(hero, heading);
+  const compare = element('button', 'Comparar leituras', 'compare-button');
+  compare.disabled = !p.previousInventory || !Array.isArray(p.items);
+  compare.title = compare.disabled
+    ? 'A comparação fica disponível depois da primeira mudança registrada.'
+    : 'Ver a última mudança no inventário';
+  compare.onclick = () => openInventoryComparison(p);
+  heading.append(compare);
   const giveButton = element('button', '＋ Entregar item', 'primary');
   giveButton.disabled =
     !current.live || !p.online || p.pending || actionInProgress;
@@ -456,6 +602,7 @@ function drawProfile(p) {
     info.append(element('p', 'Quantidade disponível · ' + item.amount));
     if (item.durability)
       info.append(
+        durabilityMeter(item),
         element(
           'p',
           'Durabilidade · ' +
@@ -464,8 +611,18 @@ function drawProfile(p) {
             item.durability.max,
         ),
       );
-    for (const [name, level] of item.enchantments || [])
-      info.append(element('p', name.replaceAll('_', ' ') + ' ' + level));
+    const enchantments = element('div', null, 'enchantment-list');
+    for (const [name, level] of item.enchantments || []) {
+      const key = name.replace(/^minecraft:/, '');
+      enchantments.append(
+        element(
+          'span',
+          (enchantNames[key] || key.replaceAll('_', ' ')) + ' ' + level,
+          'enchantment',
+        ),
+      );
+    }
+    info.append(enchantments);
     detail.append(info);
     const controls = element('div', null, 'detail-controls');
     const input = element('input');
@@ -529,6 +686,122 @@ function drawProfile(p) {
   }
   layout.append(area, detail);
   profile.append(layout);
+}
+function openInventoryComparison(player) {
+  const older = player.previousInventory;
+  if (!older || !Array.isArray(player.items)) return;
+  const changes = inventoryChanges(older.items, player.items);
+  const changed = new Set(changes.map((change) => change.slot));
+  const dialog = element('dialog', null, 'give-dialog comparison-dialog');
+  const head = element('div', null, 'section-heading');
+  const close = element('button', 'Fechar');
+  close.onclick = () => dialog.close();
+  head.append(element('h2', 'Comparação do inventário'), close);
+  dialog.append(
+    head,
+    element(
+      'p',
+      player.name +
+        ' · ' +
+        changes.length +
+        ' slot(s) alterado(s) na última mudança registrada.',
+      'muted',
+    ),
+  );
+  function tile(item, key) {
+    const cell = element(
+      'div',
+      null,
+      'slot snapshot-slot' +
+        (!item ? ' empty' : '') +
+        (changed.has(key) ? ' slot-changed' : ''),
+    );
+    cell.title =
+      (typeof key === 'number' ? 'Slot ' + (key + 1) : gearNames[key]) +
+      ' · ' +
+      (item ? itemName(item) + ' ×' + item.amount : 'Vazio');
+    cell.setAttribute('aria-label', cell.title);
+    if (typeof key === 'number')
+      cell.append(element('small', key + 1, 'slot-number'));
+    if (item) {
+      cell.append(icon(item));
+      if (item.amount > 1) cell.append(element('span', item.amount, 'amount'));
+    }
+    return cell;
+  }
+  const snapshots = element('div', null, 'snapshot-pair');
+  for (const [label, at, items] of [
+    ['Leitura anterior', older.at, older.items],
+    ['Leitura atual', player.seen, player.items],
+  ]) {
+    const section = element('section', null, 'snapshot');
+    section.append(element('h3', label), element('p', time(at), 'muted'));
+    const map = new Map(items.map((item) => [item.slot, item]));
+    const bag = element('div', null, 'inventory');
+    for (let i = 9; i < 36; i++) bag.append(tile(map.get(i), i));
+    const hotbar = element('div', null, 'hotbar');
+    for (let i = 0; i < 9; i++) hotbar.append(tile(map.get(i), i));
+    const gear = element('div', null, 'gear-row');
+    for (const [key, name] of Object.entries(gearNames)) {
+      const cell = element('div', null, 'gear-item');
+      cell.append(tile(map.get(key), key), element('span', name));
+      gear.append(cell);
+    }
+    section.append(bag, hotbar, gear);
+    snapshots.append(section);
+  }
+  const list = element('div', null, 'inventory-changes');
+  list.append(element('h3', 'O que mudou'));
+  for (const change of changes) {
+    const row = element('div', null, 'inventory-change');
+    row.append(
+      element(
+        'strong',
+        typeof change.slot === 'number'
+          ? 'Slot ' + (change.slot + 1)
+          : gearNames[change.slot],
+      ),
+    );
+    for (const [index, item] of [change.before, change.after].entries()) {
+      if (index) row.append(element('span', '→', 'change-arrow'));
+      const cell = element('div', null, 'change-item');
+      if (item) cell.append(icon(item));
+      cell.append(
+        element('span', item ? itemName(item) + ' ×' + item.amount : 'Vazio'),
+      );
+      if (item?.durability)
+        cell.append(
+          element(
+            'small',
+            'Durabilidade ' +
+              item.durability.remaining +
+              '/' +
+              item.durability.max,
+          ),
+        );
+      if (item?.enchantments?.length)
+        cell.append(
+          element(
+            'small',
+            item.enchantments
+              .map(
+                ([name, level]) =>
+                  (enchantNames[name.replace(/^minecraft:/, '')] ||
+                    name.replaceAll('_', ' ')) +
+                  ' ' +
+                  level,
+              )
+              .join(' · '),
+          ),
+        );
+      row.append(cell);
+    }
+    list.append(row);
+  }
+  dialog.append(snapshots, list);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function openGive(player) {
   const dialog = element('dialog', null, 'give-dialog');
