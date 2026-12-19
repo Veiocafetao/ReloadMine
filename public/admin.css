@@ -1455,3 +1455,77 @@ footer a {
     font-size: 21px;
   }
 }
+.catalog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 15px;
+}
+.catalog-pagination button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.catalog-pagination .muted {
+  text-align: center;
+  font-size: 11px;
+}
+.give-form .item-id-label,
+.enchantment-editor {
+  grid-column: 1/-1;
+}
+.give-form .item-id-label input {
+  font-family: Space, DM, sans-serif;
+  font-size: 13px;
+}
+.enchantment-editor {
+  border: 1px solid #5d466e;
+  border-radius: 10px;
+  background: #271d32;
+  overflow: hidden;
+}
+.enchantment-editor summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  color: #e3c3ff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.enchantment-choices {
+  display: grid;
+  gap: 8px;
+  padding: 0 13px 13px;
+  max-height: 330px;
+  overflow: auto;
+}
+.enchantment-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid #483354;
+}
+.enchantment-choice label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  flex: 1;
+  font-size: 13px;
+}
+.enchantment-choice input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.enchantment-choice select {
+  width: 105px;
+  font-size: 12px;
+  padding: 7px;
+}
+.enchanted-preview .item-sprite {
+  filter: drop-shadow(0 0 7px #bd8bf9);
+}

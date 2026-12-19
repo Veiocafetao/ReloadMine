@@ -64,6 +64,16 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
     .update(JSON.stringify(events))
     .digest("hex");
   const snapshot = {
+    catalog: ["minecraft:diamond", "minecraft:bow", "reload:test_item"],
+    itemOptions: {
+      "minecraft:bow": {
+        id: "minecraft:bow",
+        maxAmount: 1,
+        enchantments: ["power"],
+      },
+    },
+    enchantmentTypes: [{ id: "power", maxLevel: 5 }],
+    catalogReady: true,
     mode: "production",
     live: true,
     players: [
@@ -98,6 +108,9 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
   assert.deepEqual(state.players[0].previousInventory, { at: 500, items: [] });
   assert.equal(state.players[0].lastJoinAt, 1000);
   assert.equal(state.players[0].lastLeaveAt, 2000);
+  assert.deepEqual(state.catalog, snapshot.catalog);
+  assert.deepEqual(state.itemOptions, snapshot.itemOptions);
+  assert.deepEqual(state.enchantmentTypes, snapshot.enchantmentTypes);
   assert.equal(
     (
       await post(
@@ -231,7 +244,14 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
         {
           id: "-123",
           action: "give",
-          payload: { itemId: "minecraft:diamond", quantity: 64 },
+          payload: {
+            itemId: "minecraft:bow",
+            quantity: 1,
+            enchantments: [
+              { id: "power", level: 5 },
+              { id: "unbreaking", level: 3 },
+            ],
+          },
         },
         auth,
       )
@@ -242,8 +262,12 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
     await post("/api/mod-agent/sync", snapshot, agentHeaders)
   ).json();
   assert.deepEqual(delivery.commands[0].payload, {
-    itemId: "minecraft:diamond",
-    quantity: 64,
+    itemId: "minecraft:bow",
+    quantity: 1,
+    enchantments: [
+      { id: "power", level: 5 },
+      { id: "unbreaking", level: 3 },
+    ],
   });
   assert.equal((await post("/api/admin/logout", {}, auth)).status, 200);
   assert.equal(

@@ -128,14 +128,16 @@ function playerFigure(player) {
   return figure;
 }
 function itemName(item) {
+  const id = item.id.replace(/^minecraft:/, '');
   return (
     item.label ||
-    (Object.hasOwn(ITEM_NAMES, item.id) && ITEM_NAMES[item.id]) ||
-    item.id.replaceAll('_', ' ')
+    (Object.hasOwn(ITEM_NAMES, id) && ITEM_NAMES[id]) ||
+    id.replaceAll('_', ' ')
   ).replace(/§./g, '');
 }
 function icon(item) {
-  const id = Object.hasOwn(ITEM_ICONS, item.id) ? ITEM_ICONS[item.id] : null;
+  const key = item.id.replace(/^minecraft:/, '');
+  const id = Object.hasOwn(ITEM_ICONS, key) ? ITEM_ICONS[key] : null;
   return element(
     'span',
     id ? null : '?',
@@ -812,11 +814,30 @@ function openGive(player) {
   const recipient = element('p', 'Para ' + player.name, 'muted');
   const search = element('input');
   search.type = 'search';
-  search.placeholder = 'Buscar item por nome ou ID…';
-  search.setAttribute('aria-label', 'Buscar item para entregar');
+  search.placeholder =
+    'Buscar por nome ou ID, como espada ou minecraft:diamond…';
+  search.setAttribute('aria-label', 'Buscar no catálogo do servidor');
   const grid = element('div', null, 'catalog-grid');
+  const pagination = element('div', null, 'catalog-pagination');
+  const previous = element('button', '← Anterior');
+  const next = element('button', 'Próxima →');
+  const count = element('span', null, 'muted');
+  previous.type = next.type = 'button';
+  pagination.append(previous, count, next);
   const form = element('form', null, 'give-form');
-  const chosen = element('div', 'Selecione um item acima.', 'chosen-item');
+  const chosen = element(
+    'div',
+    'Selecione um item ou informe o ID.',
+    'chosen-item',
+  );
+  const idLabel = element('label', 'ID do item', 'item-id-label');
+  const idInput = element('input');
+  idInput.placeholder = 'minecraft:diamond_sword';
+  idInput.pattern = '[a-z0-9_.-]+:[a-z0-9_./-]+';
+  idInput.maxLength = 160;
+  idInput.required = true;
+  idInput.autocomplete = 'off';
+  idLabel.append(idInput);
   const quantity = element('input');
   quantity.type = 'number';
   quantity.min = '1';
@@ -824,24 +845,136 @@ function openGive(player) {
   quantity.step = '1';
   quantity.value = '1';
   quantity.required = true;
-  const label = element('label', 'Quantidade');
-  label.append(quantity);
+  const quantityLabel = element('label', 'Quantidade');
+  quantityLabel.append(quantity);
+  const enchantmentEditor = element('details', null, 'enchantment-editor');
+  const enchantmentTitle = element('summary', 'Encantamentos');
+  const enchantmentList = element('div', null, 'enchantment-choices');
+  enchantmentEditor.append(enchantmentTitle, enchantmentList);
   const send = element('button', 'Entregar ao jogador', 'primary');
   send.type = 'submit';
   send.disabled = true;
   const note = element(
     'p',
-    'A entrega respeita o limite da pilha e o espaço disponível no inventário.',
+    'A entrega respeita o espaço do inventário e os limites do item e dos encantamentos.',
     'muted',
   );
-  let chosenId = '';
-  function draw() {
-    const query = search.value.trim().toLocaleLowerCase('pt-BR');
-    const matches = ITEM_CATALOG.filter((id) =>
-      (id + ' ' + itemName({ id })).toLocaleLowerCase('pt-BR').includes(query),
+  note.setAttribute('role', 'status');
+  let chosenId = '',
+    page = 0;
+  const selectedEnchantments = new Map();
+  function selectItem(value) {
+    const id = value.trim();
+    if (chosenId === id) return;
+    chosenId = id;
+    selectedEnchantments.clear();
+    chosen.classList.remove('enchanted-preview');
+    enchantmentTitle.textContent = 'Encantamentos';
+    chosen.replaceChildren();
+    enchantmentList.replaceChildren();
+    send.disabled = !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id);
+    if (send.disabled) {
+      chosen.textContent = 'Informe o ID completo ou selecione um item.';
+      enchantmentList.append(
+        element(
+          'p',
+          'Selecione um item para consultar os encantamentos.',
+          'muted',
+        ),
+      );
+      return;
+    }
+    chosen.append(
+      icon({ id }),
+      element('strong', itemName({ id })),
+      element('small', id),
     );
+    const options = current.itemOptions?.[id];
+    quantity.max = String(Math.min(64, options?.maxAmount || 64));
+    quantity.value = String(
+      Math.min(Number(quantity.value) || 1, Number(quantity.max)),
+    );
+    if (!options) {
+      enchantmentList.append(
+        element(
+          'p',
+          'As opções deste ID ainda não estão disponíveis. O servidor valida o item ao entregar.',
+          'muted',
+        ),
+      );
+      return;
+    }
+    const types = (current.enchantmentTypes || []).filter((type) =>
+      options.enchantments.includes(type.id),
+    );
+    if (!types.length) {
+      enchantmentList.append(
+        element('p', 'Este item não aceita encantamentos.', 'muted'),
+      );
+      return;
+    }
+    for (const type of types) {
+      const row = element('div', null, 'enchantment-choice');
+      const label = element('label');
+      const checkbox = element('input');
+      checkbox.type = 'checkbox';
+      const name =
+        enchantNames[type.id.replace(/^minecraft:/, '')] ||
+        type.id.replaceAll('_', ' ');
+      label.append(checkbox, element('span', name));
+      const level = element('select');
+      level.setAttribute('aria-label', 'Nível de ' + name);
+      for (let i = 1; i <= type.maxLevel; i++)
+        level.append(new Option('Nível ' + i, i));
+      level.disabled = true;
+      const update = () => {
+        level.disabled = !checkbox.checked;
+        if (checkbox.checked)
+          selectedEnchantments.set(type.id, Number(level.value));
+        else selectedEnchantments.delete(type.id);
+        enchantmentTitle.textContent =
+          'Encantamentos' +
+          (selectedEnchantments.size
+            ? ' · ' + selectedEnchantments.size + ' selecionado(s)'
+            : '');
+        chosen.classList.toggle(
+          'enchanted-preview',
+          selectedEnchantments.size > 0,
+        );
+      };
+      checkbox.onchange = level.onchange = update;
+      row.append(label, level);
+      enchantmentList.append(row);
+    }
+    enchantmentList.append(
+      element(
+        'p',
+        'A compatibilidade entre os encantamentos selecionados será confirmada pelo jogo antes da entrega.',
+        'muted',
+      ),
+    );
+  }
+  function draw() {
+    const normalize = (value) =>
+      value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const query = normalize(search.value.trim());
+    const catalog = current.catalog?.length
+      ? current.catalog
+      : ITEM_CATALOG.map((id) => 'minecraft:' + id);
+    const matches = catalog.filter((id) =>
+      normalize(id + ' ' + itemName({ id })).includes(query),
+    );
+    const pageCount = Math.max(1, Math.ceil(matches.length / 60));
+    page = Math.min(page, pageCount - 1);
+    previous.disabled = page === 0;
+    next.disabled = page >= pageCount - 1;
+    count.textContent =
+      matches.length + ' itens · Página ' + (page + 1) + ' de ' + pageCount;
     grid.replaceChildren();
-    for (const id of matches.slice(0, 90)) {
+    for (const id of matches.slice(page * 60, (page + 1) * 60)) {
       const button = element(
         'button',
         null,
@@ -849,35 +982,65 @@ function openGive(player) {
       );
       button.type = 'button';
       button.append(icon({ id }), element('span', itemName({ id })));
-      button.title = 'minecraft:' + id;
+      button.title = id;
       button.setAttribute('aria-pressed', String(id === chosenId));
       button.onclick = () => {
-        chosenId = id;
-        chosen.replaceChildren(
-          icon({ id }),
-          element('strong', itemName({ id })),
-          element('small', 'minecraft:' + id),
-        );
-        send.disabled = false;
+        idInput.value = id;
+        selectItem(id);
         draw();
       };
       grid.append(button);
     }
     if (!matches.length)
-      grid.append(element('p', 'Nenhum item encontrado.', 'muted'));
+      grid.append(
+        element(
+          'p',
+          'Nenhum resultado. Você também pode informar o ID completo abaixo.',
+          'muted',
+        ),
+      );
   }
-  search.oninput = draw;
-  form.append(chosen, label, send, note);
+  previous.onclick = () => {
+    page--;
+    draw();
+    grid.scrollTop = 0;
+  };
+  next.onclick = () => {
+    page++;
+    draw();
+    grid.scrollTop = 0;
+  };
+  search.oninput = () => {
+    page = 0;
+    draw();
+  };
+  idInput.oninput = () => {
+    selectItem(idInput.value);
+  };
+  form.append(chosen, quantityLabel, idLabel, enchantmentEditor, send, note);
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (actionInProgress) return;
     const target = current?.players.find((p) => p.id === player.id);
     if (!target?.online || !current.live) {
-      message('Jogador offline.');
+      note.textContent = 'Jogador offline.';
       return;
     }
-    if (!chosenId || !quantity.reportValidity()) return;
+    if (!idInput.reportValidity() || !quantity.reportValidity() || !chosenId)
+      return;
     send.disabled = true;
+    const enchantments = [...selectedEnchantments].map(([id, level]) => ({
+      id,
+      level,
+    }));
+    const description = enchantments
+      .map(
+        (entry) =>
+          (enchantNames[entry.id.replace(/^minecraft:/, '')] || entry.id) +
+          ' ' +
+          entry.level,
+      )
+      .join(', ');
     note.textContent = 'Aguardando confirmação do servidor…';
     const delivered = await runAction(
       target,
@@ -886,8 +1049,9 @@ function openGive(player) {
         quantity.value +
         '× ' +
         itemName({ id: chosenId }) +
+        (description ? ' com ' + description : '') +
         ' para',
-      { itemId: 'minecraft:' + chosenId, quantity: Number(quantity.value) },
+      { itemId: chosenId, quantity: Number(quantity.value), enchantments },
     );
     if (delivered) dialog.close();
     else {
@@ -895,7 +1059,7 @@ function openGive(player) {
       note.textContent = $('message').textContent;
     }
   };
-  dialog.append(head, recipient, search, grid, form);
+  dialog.append(head, recipient, search, grid, pagination, form);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog);
   draw();

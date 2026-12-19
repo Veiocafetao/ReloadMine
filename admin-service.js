@@ -235,7 +235,31 @@ function createAdminService(env = process.env) {
       entries = data.entries;
       entriesHash = data.entriesHash;
     }
+    const catalog =
+      Array.isArray(data.catalog) && data.catalog.length <= 10000
+        ? [
+            ...new Set(
+              data.catalog.filter(
+                (id) =>
+                  typeof id === "string" &&
+                  id.length <= 160 &&
+                  /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id),
+              ),
+            ),
+          ]
+        : latest.catalog || [];
     latest = {
+      catalog,
+      catalogReady: data.catalogReady === true,
+      itemOptions:
+        data.itemOptions &&
+        typeof data.itemOptions === "object" &&
+        !Array.isArray(data.itemOptions)
+          ? data.itemOptions
+          : latest.itemOptions || {},
+      enchantmentTypes: Array.isArray(data.enchantmentTypes)
+        ? data.enchantmentTypes
+        : latest.enchantmentTypes || [],
       mode: data.mode === "lab" ? "lab" : "production",
       live: data.live,
       players,
@@ -312,9 +336,11 @@ function createAdminService(env = process.env) {
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
     if (data.action === "give") {
-      const { itemId, quantity } = data.payload || {};
+      const { itemId, quantity, enchantments = [] } = data.payload || {};
       if (
-        !/^minecraft:[a-z0-9_]{1,80}$/.test(itemId || "") ||
+        typeof itemId !== "string" ||
+        itemId.length > 160 ||
+        !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(itemId) ||
         !Number.isInteger(quantity) ||
         quantity < 1 ||
         quantity > 64
@@ -322,7 +348,33 @@ function createAdminService(env = process.env) {
         return reply(res, 400, {
           error: "Item ou quantidade inválida (1 a 64).",
         });
-      payload = { itemId, quantity };
+      if (
+        !Array.isArray(enchantments) ||
+        enchantments.length > 20 ||
+        enchantments.some(
+          (e) =>
+            !e ||
+            typeof e.id !== "string" ||
+            !/^(?:minecraft:)?[a-z0-9_]{1,80}$/.test(e.id) ||
+            !Number.isInteger(e.level) ||
+            e.level < 1 ||
+            e.level > 255,
+        ) ||
+        new Set(enchantments.map((e) => e.id)).size !== enchantments.length
+      )
+        return reply(res, 400, { error: "Encantamentos inválidos." });
+      payload = {
+        itemId,
+        quantity,
+        ...(enchantments.length
+          ? {
+              enchantments: enchantments.map(({ id, level }) => ({
+                id,
+                level,
+              })),
+            }
+          : {}),
+      };
     }
     if (data.action === "setSkin") {
       const png = data.payload?.png;
