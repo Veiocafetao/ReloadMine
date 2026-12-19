@@ -74,8 +74,16 @@ function createAdminService(env = process.env) {
       if (session.expires <= now) sessions.delete(key);
     for (const [key, attempt] of attempts)
       if (attempt.until <= now) attempts.delete(key);
-    for (const [key, action] of pending)
-      if (action.expires <= now) pending.delete(key);
+    for (const [key, action] of pending) {
+      if (action.expires + 300000 <= now) pending.delete(key);
+      else if (action.expires <= now && !action.result)
+        action.result = {
+          ok: false,
+          error: action.delivered
+            ? "O servidor não confirmou a ação no prazo. Consulte o histórico antes de repetir."
+            : "A ação expirou antes de chegar ao servidor.",
+        };
+    }
   }
   function state() {
     const connected = Date.now() - lastSync < 20000 && latest.live;
@@ -252,10 +260,15 @@ function createAdminService(env = process.env) {
             actor: action.actor,
             payload: action.payload,
             expires: action.expires,
+            expiresInMs: action.expires - Date.now(),
           });
         }
       }
-    return reply(res, 200, { commands, acceptedEntriesHash: entriesHash });
+    return reply(res, 200, {
+      commands,
+      acceptedEntriesHash: entriesHash,
+      serverTime: Date.now(),
+    });
   }
   async function action(req, res, who) {
     if (!originAllowed(req))
