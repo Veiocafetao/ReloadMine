@@ -32,8 +32,25 @@ function icon(item) {
     id ? 'item-sprite icon-' + id : 'unknown-icon',
   );
 }
-function avatar(name) {
-  return element('span', name.slice(0, 2), 'avatar');
+function avatar(player) {
+  const face = element('span', null, 'avatar skin-face');
+  face.title = player.skin
+    ? 'Skin ' +
+      (player.skin.source === 'upload' ? 'importada' : 'encontrada no Geyser')
+    : 'Skin indisponível · personagem padrão';
+  for (const layer of ['skin-base', 'skin-hat']) {
+    const image = element('img', null, layer);
+    image.src = player.skin?.png
+      ? 'data:image/png;base64,' + player.skin.png
+      : '/default-skin.png';
+    image.alt = layer === 'skin-base' ? 'Rosto da skin de ' + player.name : '';
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = '/default-skin.png';
+    };
+    face.append(image);
+  }
+  return face;
 }
 function element(tag, value, className) {
   const el = document.createElement(tag);
@@ -206,7 +223,7 @@ function drawPlayers() {
         'player-state',
       ),
     );
-    btn.append(avatar(player.name), info);
+    btn.append(avatar(player), info);
     btn.onclick = () => {
       if (selected !== player.id) {
         selectedSlot = null;
@@ -230,6 +247,7 @@ function drawPlayers() {
     p.blocked,
     p.muted,
     p.pending,
+    p.skin?.at,
     current.live,
     actionInProgress,
     selectedSlot,
@@ -296,7 +314,7 @@ function drawProfile(p) {
   if (p.muted) chips.append(element('span', 'Silenciado', 'chip'));
   identity.append(chips);
   head.append(
-    avatar(p.name),
+    avatar(p),
     identity,
     element(
       'span',
@@ -305,6 +323,54 @@ function drawProfile(p) {
     ),
   );
   profile.append(head);
+  const skinTools = element('div', null, 'skin-tools');
+  skinTools.append(
+    element(
+      'span',
+      p.skin
+        ? p.skin.source === 'upload'
+          ? 'Skin importada'
+          : 'Skin encontrada no Geyser'
+        : 'Skin não encontrada · importe o PNG para mostrar o rosto correto.',
+      'muted',
+    ),
+  );
+  const upload = element('input');
+  upload.type = 'file';
+  upload.accept = 'image/png';
+  upload.className = 'skin-upload';
+  upload.setAttribute('aria-label', 'Importar skin de ' + p.name);
+  upload.disabled = actionInProgress || !current.live;
+  upload.onchange = async () => {
+    const file = upload.files[0];
+    if (!file) return;
+    if (file.size > 65000) {
+      message('Use um PNG de até 65 KB.');
+      return;
+    }
+    try {
+      const image = await createImageBitmap(file);
+      if (
+        ![64, 128].includes(image.width) ||
+        ![image.width, image.width / 2].includes(image.height)
+      ) {
+        image.close();
+        throw Error('Use uma skin 64×64, 64×32, 128×128 ou 128×64.');
+      }
+      image.close();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const png = btoa(
+        Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''),
+      );
+      await runAction(p, 'setSkin', 'Importar skin para', { png });
+    } catch (error) {
+      message(error.message);
+    }
+  };
+  const uploadLabel = element('label', 'Importar skin PNG', 'upload-label');
+  uploadLabel.append(upload);
+  skinTools.append(uploadLabel);
+  profile.append(skinTools);
   const info = element('div', null, 'profile-data');
   info.append(
     dataRow('Vida', p.hp),
@@ -346,6 +412,11 @@ function drawProfile(p) {
     ),
   );
   profile.append(controls, heading);
+  const giveButton = element('button', '＋ Entregar item', 'primary');
+  giveButton.disabled =
+    !current.live || !p.online || p.pending || actionInProgress;
+  giveButton.onclick = () => openGive(p);
+  heading.append(giveButton);
   if (!Array.isArray(p.items)) {
     profile.append(element('p', 'Nenhuma leitura disponível.', 'muted'));
     return;
@@ -458,6 +529,105 @@ function drawProfile(p) {
   }
   layout.append(area, detail);
   profile.append(layout);
+}
+function openGive(player) {
+  const dialog = element('dialog', null, 'give-dialog');
+  const head = element('div', null, 'section-heading');
+  const close = element('button', 'Fechar');
+  close.onclick = () => dialog.close();
+  head.append(element('h2', 'Entregar item'), close);
+  const recipient = element('p', 'Para ' + player.name, 'muted');
+  const search = element('input');
+  search.type = 'search';
+  search.placeholder = 'Buscar item por nome ou ID…';
+  search.setAttribute('aria-label', 'Buscar item para entregar');
+  const grid = element('div', null, 'catalog-grid');
+  const form = element('form', null, 'give-form');
+  const chosen = element('div', 'Selecione um item acima.', 'chosen-item');
+  const quantity = element('input');
+  quantity.type = 'number';
+  quantity.min = '1';
+  quantity.max = '64';
+  quantity.step = '1';
+  quantity.value = '1';
+  quantity.required = true;
+  const label = element('label', 'Quantidade');
+  label.append(quantity);
+  const send = element('button', 'Entregar ao jogador', 'primary');
+  send.type = 'submit';
+  send.disabled = true;
+  const note = element(
+    'p',
+    'A entrega respeita o limite da pilha e o espaço disponível no inventário.',
+    'muted',
+  );
+  let chosenId = '';
+  function draw() {
+    const query = search.value.trim().toLocaleLowerCase('pt-BR');
+    const matches = ITEM_CATALOG.filter((id) =>
+      (id + ' ' + itemName({ id })).toLocaleLowerCase('pt-BR').includes(query),
+    );
+    grid.replaceChildren();
+    for (const id of matches.slice(0, 90)) {
+      const button = element(
+        'button',
+        null,
+        'catalog-item' + (id === chosenId ? ' selected' : ''),
+      );
+      button.type = 'button';
+      button.append(icon({ id }), element('span', itemName({ id })));
+      button.title = 'minecraft:' + id;
+      button.setAttribute('aria-pressed', String(id === chosenId));
+      button.onclick = () => {
+        chosenId = id;
+        chosen.replaceChildren(
+          icon({ id }),
+          element('strong', itemName({ id })),
+          element('small', 'minecraft:' + id),
+        );
+        send.disabled = false;
+        draw();
+      };
+      grid.append(button);
+    }
+    if (!matches.length)
+      grid.append(element('p', 'Nenhum item encontrado.', 'muted'));
+  }
+  search.oninput = draw;
+  form.append(chosen, label, send, note);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (actionInProgress) return;
+    const target = current?.players.find((p) => p.id === player.id);
+    if (!target?.online || !current.live) {
+      message('Jogador offline.');
+      return;
+    }
+    if (!chosenId || !quantity.reportValidity()) return;
+    send.disabled = true;
+    note.textContent = 'Aguardando confirmação do servidor…';
+    const delivered = await runAction(
+      target,
+      'give',
+      'Entregar ' +
+        quantity.value +
+        '× ' +
+        itemName({ id: chosenId }) +
+        ' para',
+      { itemId: 'minecraft:' + chosenId, quantity: Number(quantity.value) },
+    );
+    if (delivered) dialog.close();
+    else {
+      send.disabled = false;
+      note.textContent = $('message').textContent;
+    }
+  };
+  dialog.append(head, recipient, search, grid, form);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  draw();
+  dialog.showModal();
+  search.focus();
 }
 async function runAction(player, action, label, payload, confirmAction = true) {
   const note =

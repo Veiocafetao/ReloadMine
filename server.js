@@ -38,6 +38,7 @@ for (const [url, type] of Object.entries({
   "/item-icons.js": "text/javascript; charset=utf-8",
   "/item-icons.css": "text/css; charset=utf-8",
   "/item-atlas.png": "image/png",
+  "/default-skin.png": "image/png",
   "/world-icon.jpg": "image/jpeg",
 })) {
   const file = path.join(
@@ -129,7 +130,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   );
   const pathname = req.url.split("?")[0];
   const url = pathname === "/favicon.ico" ? "/reload-64.png" : pathname;

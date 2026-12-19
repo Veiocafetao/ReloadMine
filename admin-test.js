@@ -189,6 +189,56 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
       ["broadcast", { message: "Olá!" }],
     ],
   );
+  await post(
+    "/api/mod-agent/sync",
+    { ...snapshot, results: commands.map((c) => ({ id: c.id, ok: true })) },
+    agentHeaders,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "give",
+          payload: { itemId: "minecraft:diamond\nstop", quantity: 1 },
+        },
+        auth,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        { id: "-123", action: "setSkin", payload: { png: "bm90IGEgcG5n" } },
+        auth,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "give",
+          payload: { itemId: "minecraft:diamond", quantity: 64 },
+        },
+        auth,
+      )
+    ).status,
+    202,
+  );
+  const delivery = await (
+    await post("/api/mod-agent/sync", snapshot, agentHeaders)
+  ).json();
+  assert.deepEqual(delivery.commands[0].payload, {
+    itemId: "minecraft:diamond",
+    quantity: 64,
+  });
   assert.equal((await post("/api/admin/logout", {}, auth)).status, 200);
   assert.equal(
     (await fetch(base + "/api/admin/state", { headers: auth })).status,

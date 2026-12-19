@@ -10,6 +10,8 @@ const allowed = new Set([
   "promote",
   "demote",
   "remove",
+  "give",
+  "setSkin",
   "broadcast",
   "privateMessage",
 ]);
@@ -186,6 +188,7 @@ function createAdminService(env = process.env) {
           seen,
           at,
           pending,
+          skin,
         } = player;
         return {
           id,
@@ -204,6 +207,7 @@ function createAdminService(env = process.env) {
           seen,
           at,
           pending: !!pending,
+          skin,
         };
       });
     let entries = latest.entries;
@@ -261,7 +265,7 @@ function createAdminService(env = process.env) {
       return reply(res, 409, { error: "Monitor do mundo desconectado" });
     let data;
     try {
-      data = await read(req, 2048);
+      data = await read(req, 100000);
     } catch {
       return reply(res, 400, { error: "Dados inválidos" });
     }
@@ -274,13 +278,53 @@ function createAdminService(env = process.env) {
     if (
       !p ||
       !allowed.has(data.action) ||
-      (["kick", "promote", "demote", "remove", "privateMessage"].includes(
-        data.action,
-      ) &&
+      ([
+        "kick",
+        "promote",
+        "demote",
+        "remove",
+        "give",
+        "privateMessage",
+      ].includes(data.action) &&
         !p.online)
     )
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
+    if (data.action === "give") {
+      const { itemId, quantity } = data.payload || {};
+      if (
+        !/^minecraft:[a-z0-9_]{1,80}$/.test(itemId || "") ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 64
+      )
+        return reply(res, 400, {
+          error: "Item ou quantidade inválida (1 a 64).",
+        });
+      payload = { itemId, quantity };
+    }
+    if (data.action === "setSkin") {
+      const png = data.payload?.png;
+      if (
+        typeof png !== "string" ||
+        !/^[A-Za-z0-9+/]+=*$/.test(png) ||
+        png.length > 90000
+      )
+        return reply(res, 400, { error: "Skin PNG inválida." });
+      const bytes = Buffer.from(png, "base64");
+      if (
+        bytes.length < 33 ||
+        bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        ![64, 128].includes(bytes.readUInt32BE(16)) ||
+        ![bytes.readUInt32BE(16), bytes.readUInt32BE(16) / 2].includes(
+          bytes.readUInt32BE(20),
+        )
+      )
+        return reply(res, 400, {
+          error: "Use uma skin PNG 64×64, 64×32, 128×128 ou 128×64.",
+        });
+      payload = { png };
+    }
     if (data.action === "remove") {
       const { slot, quantity, signature } = data.payload || {};
       const item = p.items?.find((item) => item.slot === slot);
