@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>ReloadMine • Administração</title>
+    <link rel="icon" href="/reload-64.png" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="/"
+          ><img src="/reload-180.png" width="40" height="40" alt="" />Reload<span>Mine</span></a
+        ><span class="nav-label">Administração</span><button id="logout" hidden>Sair</button>
+      </nav>
+    </header>
+    <main>
+      <section id="login" class="login">
+        <img src="/reload-180.png" width="72" height="72" alt="" />
+        <h1>Painel de moderação</h1>
+        <p>Entre com sua conta administrativa.</p>
+        <form id="loginForm">
+          <label
+            >Usuário<input
+              id="username"
+              name="username"
+              autocomplete="username"
+              maxlength="40"
+              required /></label
+          ><label
+            >Senha<input
+              type="password"
+              id="password"
+              name="password"
+              autocomplete="current-password"
+              maxlength="128"
+              required /></label
+          ><button class="primary" type="submit">Acessar painel</button>
+        </form>
+      </section>
+      <p id="message" role="status" class="message" hidden></p>
+      <section id="dashboard" hidden>
+        <div class="title">
+          <div>
+            <p id="worldMode" class="muted">ReloadMine</p>
+            <h1>Moderação dos jogadores</h1>
+          </div>
+          <span id="connection" class="status">Aguardando monitor</span>
+        </div>
+        <div class="overview">
+          <div><span>Jogadores online</span><strong id="total">—</strong></div>
+          <div><span>Jogadores registrados</span><strong id="known">—</strong></div>
+          <div><span>Bloqueados</span><strong id="banned">—</strong></div>
+          <div><span>Silenciados</span><strong id="muted">—</strong></div>
+        </div>
+        <div class="layout">
+          <section class="panel roster">
+            <h2>Jogadores</h2>
+            <input
+              id="search"
+              type="search"
+              placeholder="Buscar gamertag"
+              aria-label="Buscar gamertag"
+            /><select id="filter" aria-label="Filtrar jogadores">
+              <option value="all">Todos</option>
+              <option value="online">Online</option>
+              <option value="blocked">Bloqueados</option>
+              <option value="operator">Operadores</option>
+            </select>
+            <div id="players"></div>
+          </section>
+          <section class="panel profile">
+            <h2>Perfil e inventário</h2>
+            <div id="profile"><p class="muted">Selecione um jogador.</p></div>
+          </section>
+        </div>
+        <section class="panel timeline">
+          <div class="timeline-head">
+            <h2>Histórico do mundo</h2>
+            <span class="muted">Até 7 dias · atividade registrada</span>
+          </div>
+          <div class="timeline-filters">
+            <div id="eventTabs" role="group" aria-label="Tipo de atividade">
+              <button data-kind="" aria-pressed="true">Tudo</button
+              ><button data-kind="chat" aria-pressed="false">Chat público</button
+              ><button data-kind="activity" aria-pressed="false">Atividade</button
+              ><button data-kind="session" aria-pressed="false">Entradas e saídas</button
+              ><button data-kind="action" aria-pressed="false">Moderação</button>
+            </div>
+            <input
+              id="eventSearch"
+              type="search"
+              placeholder="Buscar mensagem ou jogador"
+              aria-label="Buscar histórico"
+            />
+          </div>
+          <div id="events"></div>
+        </section>
+      </section>
+    </main>
+    <footer>ReloadMine · Acesso administrativo privado</footer>
+  </body>
+</html>

@@ -80,19 +80,18 @@
               <a
                 class="play"
                 id="play"
-                href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"
-                >Adicionar ao Minecraft
+                href="minecraft://connect?serverUrl=psychic-celebrity.tun.ply.gg&amp;serverPort=19132"
+                >Jogar no Minecraft
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg
               ></a>
               <button data-copy="both">Copiar IP e porta</button>
             </div>
             <p id="fallback" role="status" hidden>
-              Não abriu?
-              <a
-                href="minecraft://?addExternalServer=ReloadMine|http://psychic-celebrity.tun.ply.gg:19132"
-                >Tente o link alternativo</a
+              Se o Minecraft abrir sem conectar, você pode
+              <a href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"
+                >tentar salvar o servidor</a
               >
-              ou <a href="#guia">adicione manualmente</a>.
+              ou <a href="#guia">seguir a entrada manual</a>.
             </p>
           </div>
         </div>
@@ -205,7 +204,7 @@
         <a class="footer-brand" href="/"
           ><img src="/reload-64.png" width="28" height="28" alt="" />ReloadMine</a
         >
-        <span>Servidor independente da comunidade</span>
+        <span>Servidor independente da comunidade · <a href="/admin">Administração</a></span>
       </footer>
     </main>
     <div id="toast" role="status" hidden></div>

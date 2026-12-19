@@ -40,8 +40,10 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
     '/healthz',
   ])
     assert.equal((await get(file)).status, 200);
-  for (const file of ['/admin', '/api/chat', '/server.js', '/monitor-config.json'])
+  for (const file of ['/api/chat', '/server.js', '/monitor-config.json'])
     assert.equal((await get(file)).status, 404);
+  assert.equal((await get('/admin')).status,200);
+  assert.equal((await get('/api/admin/state')).status,503);
   assert.equal((await status()).playersOnline, 4);
   const send = (value, secret = 'fixture') =>
     fetch(root + '/api/heartbeat', {

@@ -2,6 +2,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { createAdminService } = require('./admin-service');
+const adminService = createAdminService();
 
 const host = process.env.MC_HOST || 'psychic-celebrity.tun.ply.gg';
 const port = Number(process.env.MC_PORT || 19132);
@@ -25,9 +27,12 @@ for (const [url, type] of Object.entries({
   '/instrument-serif-italic.woff2': 'font/woff2',
   '/site.css': 'text/css; charset=utf-8',
   '/site.js': 'text/javascript; charset=utf-8',
+  '/admin': 'text/html; charset=utf-8',
+  '/admin.css': 'text/css; charset=utf-8',
+  '/admin.js': 'text/javascript; charset=utf-8',
   '/world-icon.jpg': 'image/jpeg',
 })) {
-  const file = path.join(__dirname, 'public', url === '/' ? 'index.html' : url);
+  const file = path.join(__dirname, 'public', url === '/' ? 'index.html' : url === '/admin' ? 'admin.html' : url);
   let data = fs.readFileSync(file);
   if (url === '/')
     data = Buffer.from(
@@ -116,6 +121,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = req.url.split('?')[0];
   const url = pathname === '/favicon.ico' ? '/reload-64.png' : pathname;
   try {
+    if (await adminService.handle(req, res, url)) return;
     if (['GET', 'HEAD'].includes(req.method)) {
       if (url === '/healthz') return json(res, 200, { ok: true });
       if (url === '/api/status') return json(res, 200, await getLiveStatus());

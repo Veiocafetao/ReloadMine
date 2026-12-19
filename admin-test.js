@@ -1,0 +1,92 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const http = require('node:http');
+const { createAdminService } = require('./admin-service');
+
+test('Login, sessão exclusiva, origem, sincronização privada e confirmação de ação', async (t) => {
+  const password = 'Senha-de-teste-123',
+    salt = crypto.randomBytes(16);
+  const env = {
+    MOD_ADMIN_USERNAME: 'admin',
+    MOD_ADMIN_PASSWORD_HASH:
+      salt.toString('hex') + ':' + crypto.scryptSync(password, salt, 64).toString('hex'),
+    MOD_AGENT_TOKEN: 'x'.repeat(43),
+    MOD_PUBLIC_ORIGIN: 'https://reloadmine.example',
+  };
+  const api = createAdminService(env);
+  const server = http.createServer((req, res) => api.handle(req, res, req.url));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const post = (route, body, headers = {}) =>
+    fetch(base + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await fetch(base + '/api/admin/state')).status, 401);
+  assert.equal((await post('/api/admin/login', { username: 'admin', password })).status, 403);
+  assert.equal(
+    (
+      await post(
+        '/api/admin/login',
+        { username: 'admin', password: 'errada' },
+        { Origin: env.MOD_PUBLIC_ORIGIN },
+      )
+    ).status,
+    401,
+  );
+  const login = await post(
+    '/api/admin/login',
+    { username: 'admin', password },
+    { Origin: env.MOD_PUBLIC_ORIGIN },
+  );
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie');
+  assert.match(cookie, /Secure; HttpOnly; SameSite=Strict/);
+  const auth = { Cookie: cookie.split(';')[0], Origin: env.MOD_PUBLIC_ORIGIN };
+  const events = [{ type: 'chat', name: 'Teste', text: 'mensagem privada do painel', at: Date.now() }];
+  const hash = crypto.createHash('sha256').update(JSON.stringify(events)).digest('hex');
+  const snapshot = {
+    mode: 'production',
+    live: true,
+    players: [{ id: '-123', name: 'Teste', online: true, role: 'member', items: [] }],
+    entriesHash: hash,
+    entries: events,
+    results: [],
+  };
+  assert.equal((await post('/api/mod-agent/sync', snapshot)).status, 401);
+  const agentHeaders = { Authorization: 'Bearer ' + env.MOD_AGENT_TOKEN };
+  assert.equal((await post('/api/mod-agent/sync', snapshot, agentHeaders)).status, 200);
+  assert.equal((await fetch(base + '/api/admin/state')).status, 401);
+  const state = await (await fetch(base + '/api/admin/state', { headers: auth })).json();
+  assert.equal(state.entries[0].text, events[0].text);
+  assert.equal(
+    (
+      await post(
+        '/api/admin/action',
+        { id: '-123', action: 'block' },
+        { ...auth, Origin: 'https://evil.example' },
+      )
+    ).status,
+    403,
+  );
+  assert.equal((await post('/api/admin/action', { id: '-123', action: 'stop' }, auth)).status, 400);
+  const request = await post('/api/admin/action', { id: '-123', action: 'promote' }, auth);
+  assert.equal(request.status, 202);
+  const { id } = await request.json();
+  const sync = await (await post('/api/mod-agent/sync', snapshot, agentHeaders)).json();
+  assert.deepEqual(
+    sync.commands.map((x) => [x.id, x.playerId, x.action]),
+    [[id, '-123', 'promote']],
+  );
+  const second = await (await post('/api/mod-agent/sync', snapshot, agentHeaders)).json();
+  assert.equal(second.commands.length, 0);
+  await post('/api/mod-agent/sync', { ...snapshot, results: [{ id, ok: true }] }, agentHeaders);
+  const result = await (await fetch(base + '/api/admin/result/' + id, { headers: auth })).json();
+  assert.equal(result.status, 'done');
+  assert.equal(result.ok, true);
+  assert.equal((await post('/api/admin/logout', {}, auth)).status, 200);
+  assert.equal((await fetch(base + '/api/admin/state', { headers: auth })).status, 401);
+});

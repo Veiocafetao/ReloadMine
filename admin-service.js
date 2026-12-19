@@ -1,0 +1,277 @@
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const scrypt = promisify(crypto.scrypt);
+const allowed = new Set(['kick', 'block', 'unblock', 'mute', 'unmute', 'promote', 'demote']);
+const timeoutMs = 25000;
+const validId = (id) =>
+  typeof id === 'string' && id.length > 0 && id.length <= 100 && !/[\x00-\x1f\x7f]/.test(id);
+const digest = (value) => crypto.createHash('sha256').update(value).digest('hex');
+
+function same(a, b) {
+  const first = Buffer.from(String(a || '')),
+    second = Buffer.from(String(b || ''));
+  return first.length === second.length && crypto.timingSafeEqual(first, second);
+}
+async function read(req, limit) {
+  const parts = [];
+  let size = 0;
+  for await (const part of req) {
+    size += part.length;
+    if (size > limit) throw Error('Limite excedido');
+    parts.push(part);
+  }
+  return JSON.parse(Buffer.concat(parts).toString());
+}
+function reply(res, status, body) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(body));
+}
+function createAdminService(env = process.env) {
+  const username = env.MOD_ADMIN_USERNAME || 'admin';
+  const passwordHash = env.MOD_ADMIN_PASSWORD_HASH || '';
+  const agentToken = env.MOD_AGENT_TOKEN || '';
+  const origin = env.MOD_PUBLIC_ORIGIN || 'https://reloadmine.onrender.com';
+  const configured = /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash) && agentToken.length >= 32;
+  const sessions = new Map(),
+    attempts = new Map(),
+    pending = new Map();
+  let lastSync = 0,
+    latest = { live: false, players: [], entries: [], mode: 'production' },
+    entriesHash = '';
+  let global = { count: 0, until: 0 };
+  const token = (req) =>
+    String(req.headers.cookie || '').match(/(?:^|;\s*)__Host-rmAdmin=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const cookie = (value) => '__Host-rmAdmin=' + value + '; Path=/; Secure; HttpOnly; SameSite=Strict';
+  function expire(now) {
+    for (const [key, session] of sessions) if (session.expires <= now) sessions.delete(key);
+    for (const [key, attempt] of attempts) if (attempt.until <= now) attempts.delete(key);
+    for (const [key, action] of pending) if (action.expires <= now) pending.delete(key);
+  }
+  function state() {
+    const connected = Date.now() - lastSync < 20000 && latest.live;
+    return {
+      ...latest,
+      live: !!connected,
+      updatedAt: lastSync || null,
+      players: latest.players.map((p) => ({ ...p, online: !!connected && p.online })),
+    };
+  }
+  function session(req) {
+    return sessions.get(token(req));
+  }
+  function originAllowed(req) {
+    return req.headers.origin === origin;
+  }
+  function checkToken(req) {
+    return configured && same(req.headers.authorization, 'Bearer ' + agentToken);
+  }
+  async function login(req, res) {
+    if (!originAllowed(req)) return reply(res, 403, { error: 'Origem inválida' });
+    const now = Date.now();
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
+      .split(',')[0]
+      .trim();
+    const entry = attempts.get(ip) || { count: 0, until: now + 900000 };
+    if (global.until < now) global = { count: 0, until: now + 900000 };
+    if (global.count >= 40 || entry.count >= 6)
+      return reply(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
+    entry.count++;
+    global.count++;
+    attempts.set(ip, entry);
+    let data;
+    try {
+      data = await read(req, 1024);
+    } catch {
+      return reply(res, 400, { error: 'Dados inválidos' });
+    }
+    if (typeof data.password !== 'string' || data.password.length > 128 || data.password.length < 1)
+      return reply(res, 401, { error: 'Credenciais inválidas' });
+    const [salt, hash] = passwordHash.split(':');
+    const calculated = await scrypt(data.password, Buffer.from(salt, 'hex'), 64);
+    if (!same(calculated.toString('hex'), hash) || !same(data.username, username))
+      return reply(res, 401, { error: 'Credenciais inválidas' });
+    attempts.delete(ip);
+    const oldToken = token(req);
+    if (oldToken) sessions.delete(oldToken);
+    const id = crypto.randomBytes(32).toString('hex');
+    sessions.set(id, { username, expires: now + 8 * 3600000 });
+    res.setHeader('Set-Cookie', cookie(id) + '; Max-Age=28800');
+    reply(res, 200, { ok: true, username });
+  }
+  async function sync(req, res) {
+    if (!checkToken(req)) return reply(res, 401, { error: 'Autenticação necessária' });
+    let data;
+    try {
+      data = await read(req, 3 * 1024 * 1024);
+    } catch {
+      return reply(res, 400, { error: 'Dados inválidos' });
+    }
+    if (
+      typeof data.live !== 'boolean' ||
+      !Array.isArray(data.players) ||
+      data.players.length > 500 ||
+      !/^[a-f0-9]{64}$/.test(data.entriesHash || '')
+    )
+      return reply(res, 400, { error: 'Estado inválido' });
+    const players = data.players
+      .filter((player) => player && validId(player.id) && typeof player.name === 'string')
+      .map((player) => {
+        const {
+          id,
+          name,
+          online,
+          blocked,
+          muted,
+          mutedConfirmed,
+          role,
+          gamemode,
+          hp,
+          level,
+          dim,
+          xyz,
+          items,
+          seen,
+          at,
+          pending,
+        } = player;
+        return {
+          id,
+          name,
+          online: !!online,
+          blocked: !!blocked,
+          muted: !!muted,
+          mutedConfirmed: !!mutedConfirmed,
+          role,
+          gamemode,
+          hp,
+          level,
+          dim,
+          xyz,
+          items,
+          seen,
+          at,
+          pending: !!pending,
+        };
+      });
+    let entries = latest.entries;
+    if (
+      Array.isArray(data.entries) &&
+      data.entries.length <= 2000 &&
+      digest(JSON.stringify(data.entries)) === data.entriesHash
+    ) {
+      entries = data.entries;
+      entriesHash = data.entriesHash;
+    }
+    latest = { mode: data.mode === 'lab' ? 'lab' : 'production', live: data.live, players, entries };
+    lastSync = Date.now();
+    if (Array.isArray(data.results))
+      for (const result of data.results.slice(0, 50)) {
+        const action = pending.get(result.id);
+        if (!action || !action.delivered || action.result) continue;
+        action.result = {
+          ok: result.ok === true,
+          error: String(result.error || '').slice(0, 200),
+          warning: String(result.warning || '').slice(0, 200),
+        };
+      }
+    const commands = [];
+    if (latest.live)
+      for (const [id, action] of pending) {
+        if (!action.delivered && !action.result && action.expires > Date.now()) {
+          action.delivered = true;
+          commands.push({
+            id,
+            playerId: action.playerId,
+            action: action.action,
+            actor: action.actor,
+            expires: action.expires,
+          });
+        }
+      }
+    return reply(res, 200, { commands, acceptedEntriesHash: entriesHash });
+  }
+  async function action(req, res, who) {
+    if (!originAllowed(req)) return reply(res, 403, { error: 'Origem inválida' });
+    const current = state();
+    if (!current.live) return reply(res, 409, { error: 'Monitor do mundo desconectado' });
+    let data;
+    try {
+      data = await read(req, 1024);
+    } catch {
+      return reply(res, 400, { error: 'Dados inválidos' });
+    }
+    const p = current.players.find((p) => p.id === data.id);
+    if (
+      !p ||
+      !allowed.has(data.action) ||
+      (['kick', 'promote', 'demote'].includes(data.action) && !p.online)
+    )
+      return reply(res, 400, { error: 'Jogador ou ação inválida' });
+    if ([...pending.values()].some((a) => a.playerId === p.id && !a.result))
+      return reply(res, 409, { error: 'Já existe uma ação em andamento para este jogador' });
+    if (pending.size >= 100) return reply(res, 429, { error: 'Aguarde as ações pendentes' });
+    const id = crypto.randomUUID(),
+      expires = Date.now() + timeoutMs;
+    pending.set(id, {
+      playerId: p.id,
+      action: data.action,
+      actor: who.username,
+      expires,
+      delivered: false,
+      result: null,
+    });
+    return reply(res, 202, { id });
+  }
+  async function handle(req, res, url) {
+    if (!url.startsWith('/api/admin/') && url !== '/api/mod-agent/sync') return false;
+    res.setHeader('Cache-Control', 'no-store');
+    const now = Date.now();
+    expire(now);
+    if (!configured) {
+      reply(res, 503, { error: 'Painel ainda não configurado' });
+      return true;
+    }
+    if (url === '/api/mod-agent/sync' && req.method === 'POST') {
+      await sync(req, res);
+      return true;
+    }
+    if (url === '/api/admin/login' && req.method === 'POST') {
+      await login(req, res);
+      return true;
+    }
+    const who = session(req);
+    if (!who) {
+      reply(res, 401, { error: 'Faça login' });
+      return true;
+    }
+    if (url === '/api/admin/logout' && req.method === 'POST' && originAllowed(req)) {
+      sessions.delete(token(req));
+      res.setHeader('Set-Cookie', cookie('') + '; Max-Age=0');
+      reply(res, 200, { ok: true });
+      return true;
+    }
+    if (url === '/api/admin/state' && req.method === 'GET') {
+      reply(res, 200, { ...state(), username: who.username });
+      return true;
+    }
+    if (url === '/api/admin/action' && req.method === 'POST') {
+      await action(req, res, who);
+      return true;
+    }
+    if (url.startsWith('/api/admin/result/') && req.method === 'GET') {
+      const requestId = url.slice('/api/admin/result/'.length);
+      const action = pending.get(requestId);
+      if (!action) reply(res, 404, { error: 'Ação expirada; confira o histórico' });
+      else if (action.result) reply(res, 200, { status: 'done', ...action.result });
+      else reply(res, 200, { status: 'pending' });
+      return true;
+    }
+    reply(res, 404, { error: 'Rota inválida' });
+    return true;
+  }
+  return { handle };
+}
+module.exports = { createAdminService };
