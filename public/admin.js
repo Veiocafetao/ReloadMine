@@ -1588,7 +1588,7 @@ function drawProtection() {
     ['enabled', 'Ativar proteção dos terrenos'],
     ['explosions', 'Preservar blocos em explosões nas áreas'],
     ['preventFireSpread', 'Bloquear propagação de fogo no mundo'],
-    ['inventoryAlerts', 'Alertar sobre aumentos rápidos de diamantes'],
+    ['inventoryAlerts', 'Alertar sobre aumentos rápidos de diamantes e ouro'],
   ]) {
     const label = element('label');
     const input = element('input');
