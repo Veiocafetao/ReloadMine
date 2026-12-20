@@ -11,6 +11,7 @@ const allowed = new Set([
   "demote",
   "remove",
   "enchant",
+  "xp",
   "give",
   "setSkin",
   "broadcast",
@@ -208,6 +209,8 @@ function createAdminService(env = process.env) {
           gamemode,
           hp,
           level,
+          xp,
+          xpProgress,
           dim,
           xyz,
           items,
@@ -231,6 +234,8 @@ function createAdminService(env = process.env) {
           gamemode,
           hp,
           level,
+          xp,
+          xpProgress,
           dim,
           xyz,
           items,
@@ -347,6 +352,7 @@ function createAdminService(env = process.env) {
         "demote",
         "remove",
         "enchant",
+        "xp",
         "give",
         "privateMessage",
       ].includes(data.action) &&
@@ -354,6 +360,28 @@ function createAdminService(env = process.env) {
     )
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
+    if (data.action === "xp") {
+      const { mode, value, expectedXp, expectedLevel } = data.payload || {};
+      if (
+        !["points", "levels"].includes(mode) ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > 16777216
+      )
+        return reply(res, 400, {
+          error: "Use um valor inteiro de 0 a 16777216.",
+        });
+      if (
+        !Number.isFinite(expectedXp) ||
+        !Number.isFinite(expectedLevel) ||
+        p.xp !== expectedXp ||
+        p.level !== expectedLevel
+      )
+        return reply(res, 409, {
+          error: "O XP mudou. Atualize os valores antes de salvar.",
+        });
+      payload = { mode, value, expectedXp, expectedLevel };
+    }
     if (data.action === "give") {
       const { itemId, quantity, enchantments = [] } = data.payload || {};
       if (

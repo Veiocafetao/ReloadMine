@@ -82,6 +82,9 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
         name: "Teste",
         online: true,
         role: "member",
+        xp: 42,
+        level: 4,
+        xpProgress: { earned: 2, needed: 15 },
         lastJoinAt: 1000,
         lastLeaveAt: 2000,
         previousInventory: { at: 500, items: [] },
@@ -111,6 +114,8 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
   assert.deepEqual(state.catalog, snapshot.catalog);
   assert.deepEqual(state.itemOptions, snapshot.itemOptions);
   assert.deepEqual(state.enchantmentTypes, snapshot.enchantmentTypes);
+  assert.equal(state.players[0].xp, 42);
+  assert.deepEqual(state.players[0].xpProgress, { earned: 2, needed: 15 });
   assert.equal(
     (
       await post(
@@ -330,6 +335,80 @@ test("Login, sessão exclusiva, origem, sincronização privada e confirmação 
     slot: 0,
     signature: "a".repeat(16),
     enchantments: [],
+  });
+  await post(
+    "/api/mod-agent/sync",
+    {
+      ...snapshot,
+      results: editing.commands.map((c) => ({ id: c.id, ok: true })),
+    },
+    agentHeaders,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "xp",
+          payload: {
+            mode: "points",
+            value: 100,
+            expectedXp: 40,
+            expectedLevel: 4,
+          },
+        },
+        auth,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "xp",
+          payload: {
+            mode: "points",
+            value: -1,
+            expectedXp: 42,
+            expectedLevel: 4,
+          },
+        },
+        auth,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin/action",
+        {
+          id: "-123",
+          action: "xp",
+          payload: {
+            mode: "levels",
+            value: 30,
+            expectedXp: 42,
+            expectedLevel: 4,
+          },
+        },
+        auth,
+      )
+    ).status,
+    202,
+  );
+  const xpCommand = await (
+    await post("/api/mod-agent/sync", snapshot, agentHeaders)
+  ).json();
+  assert.deepEqual(xpCommand.commands[0].payload, {
+    mode: "levels",
+    value: 30,
+    expectedXp: 42,
+    expectedLevel: 4,
   });
   assert.equal((await post("/api/admin/logout", {}, auth)).status, 200);
   assert.equal(

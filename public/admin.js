@@ -352,6 +352,8 @@ function drawPlayers() {
     p.online,
     p.hp,
     p.level,
+    p.xp,
+    p.xpProgress,
     p.dim,
     p.xyz,
     p.gamemode,
@@ -497,6 +499,10 @@ function drawProfile(p) {
     dataRow('Vida', p.hp),
     dataRow('Nível', p.level),
     dataRow(
+      'XP total',
+      Number.isFinite(p.xp) ? p.xp.toLocaleString('pt-BR') : '—',
+    ),
+    dataRow(
       'Dimensão',
       { overworld: 'Mundo normal', nether: 'Nether', the_end: 'The End' }[
         p.dim
@@ -519,6 +525,37 @@ function drawProfile(p) {
   const reading = element('p', 'Última leitura · ' + time(p.seen), 'muted');
   reading.id = 'profileReadAt';
   summary.append(reading);
+  const experience = element('div', null, 'experience-summary');
+  if (Number.isFinite(p.xpProgress?.earned) && p.xpProgress.needed > 0) {
+    const progress = element('progress', null, 'experience-progress');
+    progress.max = p.xpProgress.needed;
+    progress.value = p.xpProgress.earned;
+    progress.setAttribute('aria-label', 'Progresso para o próximo nível');
+    experience.append(
+      progress,
+      element(
+        'span',
+        p.xpProgress.earned +
+          ' / ' +
+          p.xpProgress.needed +
+          ' XP para o próximo nível',
+        'muted',
+      ),
+    );
+  }
+  const editXp = element('button', 'Editar XP', 'edit-xp-button');
+  editXp.disabled =
+    !current.live ||
+    !p.online ||
+    p.pending ||
+    actionInProgress ||
+    !Number.isFinite(p.xp);
+  editXp.title = !p.online
+    ? 'O jogador precisa estar online para editar a experiência.'
+    : 'Definir o nível ou o XP total do jogador.';
+  editXp.onclick = () => openExperienceEditor(p);
+  experience.append(editXp);
+  summary.append(experience);
   const controls = element('div', null, 'controls');
   const actions = [
     ['kick', 'Expulsar'],
@@ -702,6 +739,118 @@ function drawProfile(p) {
   }
   layout.append(area, detail);
   profile.append(layout);
+}
+function openExperienceEditor(player) {
+  const dialog = element('dialog', null, 'give-dialog experience-dialog');
+  const head = element('div', null, 'section-heading');
+  const close = element('button', 'Fechar');
+  close.onclick = () => dialog.close();
+  head.append(element('h2', 'Editar experiência'), close);
+  const baseline = { xp: player.xp, level: player.level };
+  const actual = element(
+    'p',
+    player.name +
+      ' · nível ' +
+      baseline.level +
+      ' · ' +
+      baseline.xp +
+      ' XP total',
+    'muted',
+  );
+  const form = element('form', null, 'experience-form');
+  const modeLabel = element('label', 'Alterar');
+  const mode = element('select');
+  mode.append(
+    new Option('Nível do jogador', 'levels'),
+    new Option('XP total em pontos', 'points'),
+  );
+  modeLabel.append(mode);
+  const valueLabel = element('label', 'Novo nível');
+  const input = element('input');
+  input.type = 'number';
+  input.min = '0';
+  input.max = '16777216';
+  input.step = '1';
+  input.required = true;
+  input.value = String(baseline.level);
+  const caption = element('span', 'Novo nível');
+  valueLabel.replaceChildren(caption, input);
+  mode.onchange = () => {
+    caption.textContent =
+      mode.value === 'levels' ? 'Novo nível' : 'Novo XP total em pontos';
+    input.value = String(
+      mode.value === 'levels' ? baseline.level : baseline.xp,
+    );
+  };
+  const save = element('button', 'Salvar experiência', 'primary');
+  save.type = 'submit';
+  const note = element(
+    'p',
+    'O jogador precisa estar online. A alteração será registrada no histórico de moderação.',
+    'muted',
+  );
+  note.setAttribute('role', 'status');
+  const reload = element('button', 'Atualizar valores');
+  reload.type = 'button';
+  reload.onclick = async () => {
+    await refresh();
+    const latest = current?.players.find((p) => p.id === player.id);
+    if (!latest?.online || !Number.isFinite(latest.xp)) {
+      note.textContent = 'Jogador offline ou leitura indisponível.';
+      return;
+    }
+    baseline.xp = latest.xp;
+    baseline.level = latest.level;
+    actual.textContent =
+      latest.name +
+      ' · nível ' +
+      baseline.level +
+      ' · ' +
+      baseline.xp +
+      ' XP total';
+    input.value = String(
+      mode.value === 'levels' ? baseline.level : baseline.xp,
+    );
+    note.textContent = 'Valores atualizados.';
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (actionInProgress || !input.reportValidity()) return;
+    const latest = current?.players.find((p) => p.id === player.id);
+    if (!current?.live || !latest?.online) {
+      note.textContent = 'Servidor ou jogador offline.';
+      return;
+    }
+    if (latest.xp !== baseline.xp || latest.level !== baseline.level) {
+      note.textContent = 'O XP mudou. Use Atualizar valores antes de salvar.';
+      return;
+    }
+    save.disabled = true;
+    reload.disabled = true;
+    note.textContent = 'Aguardando confirmação do Minecraft…';
+    const value = Number(input.value);
+    const label =
+      mode.value === 'levels'
+        ? 'Definir nível ' + value + ' de'
+        : 'Definir XP total ' + value + ' de';
+    const success = await runAction(latest, 'xp', label, {
+      mode: mode.value,
+      value,
+      expectedXp: baseline.xp,
+      expectedLevel: baseline.level,
+    });
+    if (success) dialog.close();
+    else {
+      save.disabled = false;
+      reload.disabled = false;
+      note.textContent = $('message').textContent;
+    }
+  };
+  form.append(modeLabel, valueLabel, save, reload, note);
+  dialog.append(head, actual, form);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function openInventoryComparison(player) {
   const older = player.previousInventory;
