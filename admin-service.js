@@ -72,6 +72,10 @@ function createAdminService(env = process.env) {
   const passwordHash = env.MOD_ADMIN_PASSWORD_HASH || "";
   const agentToken = env.MOD_AGENT_TOKEN || "";
   const origin = env.MOD_PUBLIC_ORIGIN || "https://reloadmine.onrender.com";
+  const apiPrefix = env.MOD_API_PREFIX || "/api/admin/";
+  const agentPath = env.MOD_AGENT_PATH || "/api/mod-agent/sync";
+  const cookieName = env.MOD_COOKIE_NAME || "__Host-rmAdmin";
+  const nativeAgent = env.MOD_NATIVE_AGENT === "true";
   const configured =
     /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash) &&
     agentToken.length >= 32;
@@ -84,10 +88,10 @@ function createAdminService(env = process.env) {
   let global = { count: 0, until: 0 };
   const token = (req) =>
     String(req.headers.cookie || "").match(
-      /(?:^|;\s*)__Host-rmAdmin=([a-f0-9]{64})(?:;|$)/,
+      new RegExp("(?:^|;\\s*)" + cookieName + "=([a-f0-9]{64})(?:;|$)"),
     )?.[1];
   const cookie = (value) =>
-    "__Host-rmAdmin=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict";
+    cookieName + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict";
   function expire(now) {
     for (const [key, session] of sessions)
       if (session.expires <= now) sessions.delete(key);
@@ -185,6 +189,8 @@ function createAdminService(env = process.env) {
     } catch {
       return reply(res, 400, { error: "Dados inválidos" });
     }
+    if (nativeAgent && Array.isArray(data.entries))
+      data.entriesHash = digest(JSON.stringify(data.entries));
     if (
       typeof data.live !== "boolean" ||
       !Array.isArray(data.players) ||
@@ -303,11 +309,13 @@ function createAdminService(env = process.env) {
     if (latest.live)
       for (const [id, action] of pending) {
         if (
-          !action.delivered &&
+          (!action.delivered ||
+            (nativeAgent && Date.now() - action.deliveredAt >= 3000)) &&
           !action.result &&
           action.expires > Date.now()
         ) {
           action.delivered = true;
+          action.deliveredAt = Date.now();
           commands.push({
             id,
             playerId: action.playerId,
@@ -501,8 +509,11 @@ function createAdminService(env = process.env) {
     return reply(res, 202, { id });
   }
   async function handle(req, res, url) {
-    if (!url.startsWith("/api/admin/") && url !== "/api/mod-agent/sync")
-      return false;
+    if (!url.startsWith(apiPrefix) && url !== agentPath) return false;
+    url =
+      url === agentPath
+        ? "/api/mod-agent/sync"
+        : "/api/admin/" + url.slice(apiPrefix.length);
     res.setHeader("Cache-Control", "no-store");
     const now = Date.now();
     expire(now);

@@ -4,6 +4,14 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { createAdminService } = require("./admin-service");
 const adminService = createAdminService();
+const testAdminService = createAdminService({
+  ...process.env,
+  MOD_AGENT_TOKEN: process.env.MOD_TEST_AGENT_TOKEN || "",
+  MOD_API_PREFIX: "/api/admin-test/",
+  MOD_AGENT_PATH: "/api/mod-agent/test/sync",
+  MOD_COOKIE_NAME: "__Host-rmAdminTest",
+  MOD_NATIVE_AGENT: "true",
+});
 
 const host = process.env.MC_HOST || "psychic-celebrity.tun.ply.gg";
 const port = Number(process.env.MC_PORT || 19132);
@@ -33,6 +41,7 @@ for (const [url, type] of Object.entries({
   "/site.css": "text/css; charset=utf-8",
   "/site.js": "text/javascript; charset=utf-8",
   "/admin": "text/html; charset=utf-8",
+  "/admin-test": "text/html; charset=utf-8",
   "/admin.css": "text/css; charset=utf-8",
   "/admin.js": "text/javascript; charset=utf-8",
   "/admin-player.js": "text/javascript; charset=utf-8",
@@ -45,7 +54,11 @@ for (const [url, type] of Object.entries({
   const file = path.join(
     __dirname,
     "public",
-    url === "/" ? "index.html" : url === "/admin" ? "admin.html" : url,
+    url === "/"
+      ? "index.html"
+      : ["/admin", "/admin-test"].includes(url)
+        ? "admin.html"
+        : url,
   );
   let data = fs.readFileSync(file);
   if (url === "/")
@@ -137,6 +150,7 @@ const server = http.createServer(async (req, res) => {
   const url = pathname === "/favicon.ico" ? "/reload-64.png" : pathname;
   try {
     if (await adminService.handle(req, res, url)) return;
+    if (await testAdminService.handle(req, res, url)) return;
     if (["GET", "HEAD"].includes(req.method)) {
       if (url === "/healthz") return json(res, 200, { ok: true });
       if (url === "/api/status") return json(res, 200, await getLiveStatus());

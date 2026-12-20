@@ -4,6 +4,120 @@ const crypto = require("node:crypto");
 const http = require("node:http");
 const { createAdminService } = require("./admin-service");
 
+test("Painel de validação isola sessão, credencial, jogadores e comandos da produção", async (t) => {
+  const salt = crypto.randomBytes(16),
+    password = "Senha-de-teste-123";
+  const env = {
+    MOD_ADMIN_USERNAME: "admin",
+    MOD_ADMIN_PASSWORD_HASH:
+      salt.toString("hex") +
+      ":" +
+      crypto.scryptSync(password, salt, 64).toString("hex"),
+    MOD_PUBLIC_ORIGIN: "https://reloadmine.example",
+    MOD_AGENT_TOKEN: "p".repeat(43),
+  };
+  const production = createAdminService(env);
+  const validation = createAdminService({
+    ...env,
+    MOD_AGENT_TOKEN: "t".repeat(43),
+    MOD_NATIVE_AGENT: "true",
+    MOD_API_PREFIX: "/api/admin-test/",
+    MOD_AGENT_PATH: "/api/mod-agent/test/sync",
+    MOD_COOKIE_NAME: "__Host-rmAdminTest",
+  });
+  const server = http.createServer(async (req, res) => {
+    if (await production.handle(req, res, req.url)) return;
+    if (await validation.handle(req, res, req.url)) return;
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const post = (route, data, headers = {}) =>
+    fetch(base + route, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: env.MOD_PUBLIC_ORIGIN,
+        ...headers,
+      },
+      body: JSON.stringify(data),
+    });
+  const login = await post("/api/admin-test/login", {
+    username: "admin",
+    password,
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  assert.match(cookie, /^__Host-rmAdminTest=/);
+  assert.equal(
+    (await fetch(base + "/api/admin/state", { headers: { Cookie: cookie } }))
+      .status,
+    401,
+  );
+  const data = {
+    live: true,
+    mode: "lab",
+    players: [{ id: "1", name: "Somente teste", online: true }],
+    entries: [],
+    results: [],
+  };
+  assert.equal(
+    (
+      await post("/api/mod-agent/test/sync", data, {
+        Authorization: "Bearer " + env.MOD_AGENT_TOKEN,
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await post("/api/mod-agent/sync", data, {
+        Authorization: "Bearer " + "t".repeat(43),
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await post("/api/mod-agent/test/sync", data, {
+        Authorization: "Bearer " + "t".repeat(43),
+      })
+    ).status,
+    200,
+  );
+  const state = await (
+    await fetch(base + "/api/admin-test/state", { headers: { Cookie: cookie } })
+  ).json();
+  assert.equal(state.players[0].name, "Somente teste");
+  assert.equal(state.mode, "lab");
+  const action = await post(
+    "/api/admin-test/action",
+    { id: "*", action: "broadcast", payload: { message: "Apenas teste" } },
+    { Cookie: cookie },
+  );
+  assert.equal(action.status, 202);
+  const result = await (
+    await post("/api/mod-agent/test/sync", data, {
+      Authorization: "Bearer " + "t".repeat(43),
+    })
+  ).json();
+  assert.equal(result.commands.length, 1);
+  assert.equal(result.commands[0].payload.message, "Apenas teste");
+  const empty = {
+    ...data,
+    players: [],
+    entriesHash: crypto.createHash("sha256").update("[]").digest("hex"),
+  };
+  const productionResult = await (
+    await post("/api/mod-agent/sync", empty, {
+      Authorization: "Bearer " + env.MOD_AGENT_TOKEN,
+    })
+  ).json();
+  assert.deepEqual(productionResult.commands, []);
+});
+
 test("Login, sessão exclusiva, origem, sincronização privada e confirmação de ação", async (t) => {
   const password = "Senha-de-teste-123",
     salt = crypto.randomBytes(16);

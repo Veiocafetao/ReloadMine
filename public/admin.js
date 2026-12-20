@@ -1,4 +1,6 @@
 'use strict';
+const testEnvironment = location.pathname === '/admin-test';
+const apiPrefix = testEnvironment ? '/api/admin-test/' : '/api/admin/';
 const $ = (id) => document.getElementById(id);
 let current = null,
   selected = '',
@@ -183,7 +185,7 @@ function time(value) {
     : '—';
 }
 async function api(path, body) {
-  const response = await fetch('/api/admin/' + path, {
+  const response = await fetch(apiPrefix + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -245,8 +247,9 @@ async function refresh() {
     current = await api('state');
     $('login').hidden = true;
     $('dashboard').hidden = $('logout').hidden = false;
-    $('worldMode').textContent =
-      current.mode === 'lab'
+    $('worldMode').textContent = testEnvironment
+      ? 'MCFreeHost · Cópia de validação · não é o mundo principal'
+      : current.mode === 'lab'
         ? 'Cópia de teste · ambiente isolado'
         : 'ReloadMine · Mundo principal';
     $('connection').textContent = current.live
