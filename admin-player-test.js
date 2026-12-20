@@ -4,6 +4,39 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const { inventoryChanges } = require('./public/admin-player');
+const {
+  recommendedEnchantments,
+  enchantmentsConflict,
+} = require('./public/admin-player');
+
+test('Atalho máximo respeita conflitos e preserva encantamentos úteis', () => {
+  const types = [
+    'protection',
+    'fire_protection',
+    'blast_protection',
+    'unbreaking',
+    'mending',
+    'infinity',
+    'binding_curse',
+  ].map((id) => ({ id, maxLevel: id === 'protection' ? 4 : 1 }));
+  const result = recommendedEnchantments(types);
+  assert.ok(result.some((e) => e.id === 'protection' && e.level === 4));
+  assert.ok(result.some((e) => e.id === 'unbreaking'));
+  assert.ok(result.some((e) => e.id === 'mending'));
+  assert.ok(
+    !result.some((e) =>
+      [
+        'fire_protection',
+        'blast_protection',
+        'infinity',
+        'binding_curse',
+      ].includes(e.id),
+    ),
+  );
+  for (const a of result)
+    for (const b of result)
+      assert.equal(enchantmentsConflict(a.id, b.id), false);
+});
 
 test('Inventory comparison catches quantity, equipment and metadata changes', () => {
   const before = [

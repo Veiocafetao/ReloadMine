@@ -75,5 +75,63 @@ function inventoryChanges(before, after) {
     return unchanged ? [] : [{ slot, before: a, after: b }];
   });
 }
+const enchantmentConflictGroups = [
+  [
+    'protection',
+    'fire_protection',
+    'blast_protection',
+    'projectile_protection',
+  ],
+  ['sharpness', 'smite', 'bane_of_arthropods', 'density', 'breach'],
+  ['fortune', 'silk_touch'],
+  ['depth_strider', 'frost_walker'],
+  ['mending', 'infinity'],
+  ['multishot', 'piercing'],
+  ['riptide', 'loyalty'],
+  ['riptide', 'channeling'],
+];
+function enchantmentsConflict(a, b) {
+  a = a.replace(/^minecraft:/, '');
+  b = b.replace(/^minecraft:/, '');
+  return (
+    a !== b &&
+    enchantmentConflictGroups.some(
+      (group) => group.includes(a) && group.includes(b),
+    )
+  );
+}
+function recommendedEnchantments(types) {
+  const preferred = [
+    'protection',
+    'sharpness',
+    'density',
+    'fortune',
+    'depth_strider',
+    'mending',
+    'multishot',
+    'loyalty',
+    'channeling',
+  ];
+  const entries = types
+    .filter((type) => !/curse|binding|vanishing/.test(type.id))
+    .slice();
+  entries.sort((a, b) => {
+    const rank = (id) => {
+      const n = preferred.indexOf(id.replace(/^minecraft:/, ''));
+      return n < 0 ? 100 : n;
+    };
+    return rank(a.id) - rank(b.id);
+  });
+  const result = [];
+  for (const type of entries)
+    if (!result.some((e) => enchantmentsConflict(e.id, type.id)))
+      result.push({ id: type.id, level: type.maxLevel });
+  return result;
+}
 if (typeof module !== 'undefined')
-  module.exports = { inventoryChanges, renderPlayerSkin };
+  module.exports = {
+    inventoryChanges,
+    renderPlayerSkin,
+    enchantmentsConflict,
+    recommendedEnchantments,
+  };

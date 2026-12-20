@@ -20,6 +20,7 @@ const gearNames = {
   Offhand: 'Mão secundária',
 };
 const skinViews = new Map();
+const recentDeliveries = new Map();
 const enchantNames = {
   protection: 'Proteção',
   fire_protection: 'Proteção contra fogo',
@@ -187,7 +188,12 @@ function time(value) {
 async function api(path, body) {
   const response = await fetch(apiPrefix + path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers:
+      body === undefined
+        ? path === 'state' && current?.catalogReady
+          ? { 'X-RM-Catalog-Version': current.catalogVersion || '' }
+          : {}
+        : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
@@ -208,6 +214,7 @@ function signOut() {
   selectedSignature = null;
   profileKey = '';
   skinViews.clear();
+  recentDeliveries.clear();
   $('login').hidden = false;
   $('dashboard').hidden = $('logout').hidden = true;
   $('password').value = '';
@@ -225,7 +232,7 @@ $('loginForm').onsubmit = async (event) => {
     await api('login', { username, password });
     await refresh();
     clearInterval(timer);
-    timer = setInterval(refresh, 4000);
+    timer = setInterval(refresh, 1500);
   } catch (error) {
     message(error.message);
   }
@@ -244,7 +251,8 @@ async function refresh() {
   if (requesting) return;
   requesting = true;
   try {
-    current = await api('state');
+    const update = await api('state');
+    current = { ...current, ...update };
     $('login').hidden = true;
     $('dashboard').hidden = $('logout').hidden = false;
     $('worldMode').textContent = testEnvironment
@@ -718,6 +726,31 @@ function drawProfile(p) {
       );
     edit.onclick = () => openEditEnchantments(p, item);
     detail.append(edit);
+    if (item.durability) {
+      const repair = element(
+        'button',
+        item.durability.remaining >= item.durability.max
+          ? 'Item já está a 100%'
+          : 'Reparar a 100%',
+        'repair-item-button',
+      );
+      repair.disabled =
+        remove.disabled ||
+        item.durability.remaining >= item.durability.max ||
+        !current.capabilities?.includes('repair');
+      repair.title = current.capabilities?.includes('repair')
+        ? 'Preserva nome, encantamentos e outros dados do item'
+        : 'Disponível após atualizar o monitor deste servidor';
+      repair.onclick = () =>
+        runAction(
+          p,
+          'repair',
+          'Reparar ' + itemName(item) + ' de',
+          { slot: item.slot, signature: item.signature },
+          false,
+        );
+      detail.append(repair);
+    }
     if (selectedSignature !== item.signature)
       detail.append(
         element('p', 'O slot mudou. Selecione novamente.', 'hint muted'),
@@ -989,10 +1022,24 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     if (!types.some((type) => type.id.replace(/^minecraft:/, '') === name))
       types.push({ id: name, maxLevel: level });
   const selected = new Map();
+  const controls = new Map();
   const node = element('details', null, 'enchantment-editor');
+  node.open = !!types.length;
   const title = element('summary', 'Encantamentos');
+  const tools = element('div', null, 'enchantment-tools');
+  const preset = element('button', '✦ Máximos compatíveis');
+  const maximum = element('button', 'Maximizar selecionados');
+  const clear = element('button', 'Limpar');
+  for (const button of [preset, maximum, clear]) button.type = 'button';
+  tools.append(preset, maximum, clear);
+  const notice = element('p', '', 'enchantment-notice muted');
+  notice.setAttribute('role', 'status');
+  const search = element('input');
+  search.type = 'search';
+  search.placeholder = 'Filtrar encantamentos';
+  search.setAttribute('aria-label', 'Filtrar encantamentos');
   const list = element('div', null, 'enchantment-choices');
-  node.append(title, list);
+  node.append(title, tools, search, list, notice);
   for (const type of types) {
     const key = type.id.replace(/^minecraft:/, '');
     const row = element('div', null, 'enchantment-choice');
@@ -1002,16 +1049,35 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     checkbox.checked = existing.has(key);
     const name = enchantNames[key] || key.replaceAll('_', ' ');
     label.append(checkbox, element('span', name));
-    const level = element('select');
+    const level = element('input');
+    level.type = 'number';
+    level.min = '1';
+    level.max = String(type.maxLevel);
+    level.step = '1';
     level.setAttribute('aria-label', 'Nível de ' + name);
-    for (let i = 1; i <= type.maxLevel; i++)
-      level.append(new Option('Nível ' + i, i));
     const initialLevel = existing.get(key);
-    if (initialLevel > type.maxLevel)
-      level.append(new Option('Atual · ' + initialLevel, initialLevel));
-    if (initialLevel) level.value = String(initialLevel);
+    level.value = String(initialLevel || type.maxLevel);
     const update = () => {
+      if (checkbox.checked) {
+        const removed = [];
+        for (const [otherKey, control] of controls) {
+          if (control.checkbox.checked && enchantmentsConflict(key, otherKey)) {
+            control.checkbox.checked = false;
+            control.level.disabled = true;
+            control.row.classList.remove('chosen-enchantment');
+            selected.delete(control.id);
+            removed.push(control.name);
+          }
+        }
+        if (removed.length)
+          notice.textContent =
+            name +
+            ' substituiu ' +
+            removed.join(', ') +
+            '. O Bedrock exige escolher uma opção dessa combinação.';
+      }
       level.disabled = !checkbox.checked;
+      row.classList.toggle('chosen-enchantment', checkbox.checked);
       if (checkbox.checked) selected.set(type.id, Number(level.value));
       else selected.delete(type.id);
       title.textContent =
@@ -1020,10 +1086,54 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
       onChange(selected.size);
     };
     checkbox.onchange = level.onchange = update;
+    controls.set(key, { checkbox, level, update, row, id: type.id, name });
     row.append(label, level);
     list.append(row);
     update();
   }
+  const apply = (values) => {
+    for (const control of controls.values()) {
+      const value = values.find(
+        (e) =>
+          e.id.replace(/^minecraft:/, '') ===
+          control.id.replace(/^minecraft:/, ''),
+      );
+      control.checkbox.checked = !!value;
+      if (value) control.level.value = String(value.level);
+    }
+    selected.clear();
+    for (const control of controls.values()) control.update();
+  };
+  preset.onclick = () => {
+    apply(recommendedEnchantments(types));
+    notice.textContent =
+      'Conjunto completo com os níveis máximos compatíveis. Ajuste o que quiser antes de aplicar.';
+  };
+  maximum.onclick = () => {
+    for (const [key, control] of controls)
+      if (control.checkbox.checked) {
+        control.level.value = String(
+          types.find((t) => t.id.replace(/^minecraft:/, '') === key).maxLevel,
+        );
+        control.update();
+      }
+  };
+  clear.onclick = () => {
+    apply([]);
+    notice.textContent = 'Nenhum encantamento selecionado.';
+  };
+  search.oninput = () => {
+    const query = search.value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    for (const control of controls.values())
+      control.row.hidden = !control.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .includes(query);
+  };
   if (!types.length)
     list.append(
       element(
@@ -1038,13 +1148,14 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     list.append(
       element(
         'p',
-        'Marque para adicionar, escolha o nível ou desmarque para remover. O Minecraft valida a compatibilidade antes de salvar.',
+        'Um clique seleciona o nível máximo. Níveis e combinações seguem as regras da API do Bedrock.',
         'muted',
       ),
     );
   return {
     node,
     values: () => [...selected].map(([id, level]) => ({ id, level })),
+    setValues: apply,
   };
 }
 function openEditEnchantments(player, item) {
@@ -1120,6 +1231,7 @@ function openEditEnchantments(player, item) {
         itemName(item) +
         ' para',
       { slot: item.slot, signature: item.signature, enchantments },
+      enchantments.length === 0,
     );
     if (success) dialog.close();
     else {
@@ -1174,6 +1286,16 @@ function openGive(player) {
   quantity.required = true;
   const quantityLabel = element('label', 'Quantidade');
   quantityLabel.append(quantity);
+  const quantityShortcuts = element('div', null, 'quantity-shortcuts');
+  for (const value of [1, 16, 32, 64]) {
+    const button = element('button', String(value));
+    button.type = 'button';
+    button.onclick = () => {
+      quantity.value = String(Math.min(value, Number(quantity.max)));
+    };
+    quantityShortcuts.append(button);
+  }
+  quantityLabel.append(quantityShortcuts);
   const enchantmentContainer = element('div', null, 'enchantment-container');
   let editor = enchantmentEditor('');
   enchantmentContainer.append(editor.node);
@@ -1186,6 +1308,23 @@ function openGive(player) {
     'muted',
   );
   note.setAttribute('role', 'status');
+  const keepOpenLabel = element('label', 'Continuar entregando', 'keep-giving');
+  const keepOpen = element('input');
+  keepOpen.type = 'checkbox';
+  keepOpen.checked = true;
+  keepOpenLabel.prepend(keepOpen);
+  const recent = element('button', 'Usar última seleção', 'recent-delivery');
+  recent.type = 'button';
+  recent.hidden = !recentDeliveries.has(player.id);
+  recent.onclick = () => {
+    const previous = recentDeliveries.get(player.id);
+    if (!previous) return;
+    idInput.value = previous.itemId;
+    selectItem(previous.itemId);
+    quantity.value = String(previous.quantity);
+    editor.setValues(previous.enchantments);
+    draw();
+  };
   let chosenId = '',
     page = 0;
   function selectItem(value) {
@@ -1279,7 +1418,15 @@ function openGive(player) {
   idInput.oninput = () => {
     selectItem(idInput.value);
   };
-  form.append(chosen, quantityLabel, idLabel, enchantmentContainer, send, note);
+  form.append(
+    chosen,
+    quantityLabel,
+    idLabel,
+    enchantmentContainer,
+    keepOpenLabel,
+    send,
+    note,
+  );
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (actionInProgress) return;
@@ -1301,6 +1448,11 @@ function openGive(player) {
       )
       .join(', ');
     note.textContent = 'Aguardando confirmação do servidor…';
+    const delivery = {
+      itemId: chosenId,
+      quantity: Number(quantity.value),
+      enchantments,
+    };
     const delivered = await runAction(
       target,
       'give',
@@ -1310,15 +1462,29 @@ function openGive(player) {
         itemName({ id: chosenId }) +
         (description ? ' com ' + description : '') +
         ' para',
-      { itemId: chosenId, quantity: Number(quantity.value), enchantments },
+      delivery,
+      false,
     );
-    if (delivered) dialog.close();
-    else {
+    if (delivered) {
+      recentDeliveries.set(player.id, delivery);
+      recent.hidden = false;
+      if (!keepOpen.checked) dialog.close();
+      else {
+        send.disabled = false;
+        note.textContent =
+          delivery.quantity +
+          '× ' +
+          itemName({ id: delivery.itemId }) +
+          ' entregue a ' +
+          player.name +
+          '. Pronto para a próxima entrega.';
+      }
+    } else {
       send.disabled = false;
       note.textContent = $('message').textContent;
     }
   };
-  dialog.append(head, recipient, search, grid, pagination, form);
+  dialog.append(head, recipient, recent, search, grid, pagination, form);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog);
   draw();
@@ -1345,7 +1511,7 @@ async function runAction(player, action, label, payload, confirmAction = true) {
         message(result.warning || 'Ação confirmada pelo servidor.');
         return true;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1300));
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
     message('Sem confirmação. Consulte o histórico antes de tentar novamente.');
   } catch (error) {
@@ -1470,5 +1636,5 @@ function drawHistory() {
   box.replaceChildren(frag);
 }
 refresh().then(() => {
-  if (current) timer = setInterval(refresh, 4000);
+  if (current) timer = setInterval(refresh, 1500);
 });

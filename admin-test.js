@@ -59,8 +59,27 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
   const data = {
     live: true,
     mode: "lab",
-    players: [{ id: "1", name: "Somente teste", online: true }],
+    capabilities: ["repair"],
+    catalog: ["minecraft:bow"],
+    catalogReady: true,
+    itemOptions: { "minecraft:bow": { maxAmount: 1, enchantments: [] } },
+    players: [
+      {
+        id: "1",
+        name: "Somente teste",
+        online: true,
+        items: [
+          {
+            slot: 7,
+            id: "bow",
+            signature: "a".repeat(16),
+            durability: { remaining: 100, max: 384 },
+          },
+        ],
+      },
+    ],
     entries: [],
+    entriesRevision: "test:1",
     results: [],
   };
   assert.equal(
@@ -92,6 +111,22 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
   ).json();
   assert.equal(state.players[0].name, "Somente teste");
   assert.equal(state.mode, "lab");
+  const compact = await (
+    await fetch(base + "/api/admin-test/state", {
+      headers: { Cookie: cookie, "X-RM-Catalog-Version": state.catalogVersion },
+    })
+  ).json();
+  assert.equal(compact.catalog, undefined);
+  assert.equal(compact.players[0].name, "Somente teste");
+  const partial = { ...data };
+  delete partial.catalog;
+  delete partial.itemOptions;
+  delete partial.entries;
+  const partialReply = await post("/api/mod-agent/test/sync", partial, {
+    Authorization: "Bearer " + "t".repeat(43),
+  });
+  assert.equal(partialReply.status, 200);
+  assert.equal((await partialReply.json()).needCatalog, false);
   const action = await post(
     "/api/admin-test/action",
     { id: "*", action: "broadcast", payload: { message: "Apenas teste" } },
@@ -105,6 +140,34 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
   ).json();
   assert.equal(result.commands.length, 1);
   assert.equal(result.commands[0].payload.message, "Apenas teste");
+  assert.equal(
+    (
+      await post(
+        "/api/admin-test/action",
+        {
+          id: "1",
+          action: "repair",
+          payload: { slot: 7, signature: "b".repeat(16) },
+        },
+        { Cookie: cookie },
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin-test/action",
+        {
+          id: "1",
+          action: "repair",
+          payload: { slot: 7, signature: "a".repeat(16) },
+        },
+        { Cookie: cookie },
+      )
+    ).status,
+    202,
+  );
   const empty = {
     ...data,
     players: [],

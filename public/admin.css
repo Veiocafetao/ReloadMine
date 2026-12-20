@@ -1495,7 +1495,7 @@ footer a {
   display: grid;
   gap: 8px;
   padding: 0 13px 13px;
-  max-height: 330px;
+  max-height: 290px;
   overflow: auto;
 }
 .enchantment-choice {
@@ -1503,8 +1503,10 @@ footer a {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 0;
-  border-top: 1px solid #483354;
+  padding: 9px;
+  border: 1px solid #483354;
+  border-radius: 8px;
+  background: #201728;
 }
 .enchantment-choice label {
   display: flex;
@@ -1525,6 +1527,75 @@ footer a {
   width: 105px;
   font-size: 12px;
   padding: 7px;
+}
+.enchantment-choice input[type='number'] {
+  width: 66px;
+  padding: 7px;
+  font-size: 14px;
+}
+.enchantment-choice[hidden] {
+  display: none;
+}
+.enchantment-choice.chosen-enchantment {
+  border-color: #a179ba;
+  background: #3c294a;
+}
+.enchantment-tools {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 0 13px 10px;
+}
+.enchantment-tools button {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.enchantment-tools button:first-child {
+  color: #ffe5b1;
+  border-color: #b58b42;
+  background: #514021;
+}
+.enchantment-editor > input {
+  width: calc(100% - 26px);
+  margin: 0 13px 10px;
+}
+.enchantment-notice {
+  padding: 0 13px;
+  font-size: 12px;
+}
+.quantity-shortcuts {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.quantity-shortcuts button {
+  padding: 6px 10px;
+}
+.give-form .keep-giving {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1/-1;
+}
+.keep-giving input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+}
+.recent-delivery {
+  margin: 0 0 12px;
+}
+.detail > .repair-item-button {
+  margin-top: 8px;
+  color: #d6edbb;
+  border-color: #6d8751;
+  background: #293822;
+}
+@media (min-width: 650px) {
+  .enchantment-choices {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .enchanted-preview .item-sprite {
   filter: drop-shadow(0 0 7px #bd8bf9);

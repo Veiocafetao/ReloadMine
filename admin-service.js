@@ -11,6 +11,7 @@ const allowed = new Set([
   "demote",
   "remove",
   "enchant",
+  "repair",
   "xp",
   "give",
   "setSkin",
@@ -85,6 +86,8 @@ function createAdminService(env = process.env) {
   let lastSync = 0,
     latest = { live: false, players: [], entries: [], mode: "production" },
     entriesHash = "";
+  let catalogVersion = "",
+    nativeEntriesRevision = "";
   let global = { count: 0, until: 0 };
   const token = (req) =>
     String(req.headers.cookie || "").match(
@@ -191,6 +194,7 @@ function createAdminService(env = process.env) {
     }
     if (nativeAgent && Array.isArray(data.entries))
       data.entriesHash = digest(JSON.stringify(data.entries));
+    else if (nativeAgent) data.entriesHash = entriesHash || digest("[]");
     if (
       typeof data.live !== "boolean" ||
       !Array.isArray(data.players) ||
@@ -263,6 +267,12 @@ function createAdminService(env = process.env) {
     ) {
       entries = data.entries;
       entriesHash = data.entriesHash;
+      if (
+        nativeAgent &&
+        typeof data.entriesRevision === "string" &&
+        data.entriesRevision.length <= 80
+      )
+        nativeEntriesRevision = data.entriesRevision;
     }
     const catalog =
       Array.isArray(data.catalog) && data.catalog.length <= 10000
@@ -277,19 +287,29 @@ function createAdminService(env = process.env) {
             ),
           ]
         : latest.catalog || [];
+    const itemOptions =
+      data.itemOptions &&
+      typeof data.itemOptions === "object" &&
+      !Array.isArray(data.itemOptions)
+        ? data.itemOptions
+        : latest.itemOptions || {};
+    const enchantmentTypes = Array.isArray(data.enchantmentTypes)
+      ? data.enchantmentTypes
+      : latest.enchantmentTypes || [];
+    if (data.catalog || data.itemOptions || !catalogVersion)
+      catalogVersion = digest(
+        JSON.stringify([catalog, itemOptions, enchantmentTypes]),
+      );
     latest = {
       catalog,
+      catalogVersion,
       catalogReady: data.catalogReady === true,
-      itemOptions:
-        data.itemOptions &&
-        typeof data.itemOptions === "object" &&
-        !Array.isArray(data.itemOptions)
-          ? data.itemOptions
-          : latest.itemOptions || {},
-      enchantmentTypes: Array.isArray(data.enchantmentTypes)
-        ? data.enchantmentTypes
-        : latest.enchantmentTypes || [],
+      itemOptions,
+      enchantmentTypes,
       mode: data.mode === "lab" ? "lab" : "production",
+      capabilities: Array.isArray(data.capabilities)
+        ? data.capabilities.filter((a) => allowed.has(a))
+        : [],
       live: data.live,
       players,
       entries,
@@ -330,6 +350,8 @@ function createAdminService(env = process.env) {
     return reply(res, 200, {
       commands,
       acceptedEntriesHash: entriesHash,
+      acceptedEntriesRevision: nativeEntriesRevision,
+      needCatalog: !latest.catalogReady || !latest.catalog.length,
       serverTime: Date.now(),
     });
   }
@@ -360,6 +382,7 @@ function createAdminService(env = process.env) {
         "demote",
         "remove",
         "enchant",
+        "repair",
         "xp",
         "give",
         "privateMessage",
@@ -368,6 +391,24 @@ function createAdminService(env = process.env) {
     )
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
+    if (data.action === "repair") {
+      const { slot, signature } = data.payload || {};
+      const item = p.items?.find((item) => item.slot === slot);
+      if (!current.capabilities?.includes("repair"))
+        return reply(res, 409, {
+          error:
+            "O monitor deste servidor ainda precisa ser atualizado para reparar itens.",
+        });
+      if (
+        !item?.durability ||
+        !/^[a-f0-9]{16}$/.test(signature || "") ||
+        signature !== item.signature
+      )
+        return reply(res, 409, {
+          error: "O item mudou ou não tem durabilidade. Selecione-o novamente.",
+        });
+      payload = { slot, signature };
+    }
     if (data.action === "xp") {
       const { mode, value, expectedXp, expectedLevel } = data.payload || {};
       if (
@@ -545,7 +586,16 @@ function createAdminService(env = process.env) {
       return true;
     }
     if (url === "/api/admin/state" && req.method === "GET") {
-      reply(res, 200, { ...state(), username: who.username });
+      const body = { ...state(), username: who.username };
+      if (
+        body.catalogReady &&
+        req.headers["x-rm-catalog-version"] === body.catalogVersion
+      ) {
+        delete body.catalog;
+        delete body.itemOptions;
+        delete body.enchantmentTypes;
+      }
+      reply(res, 200, body);
       return true;
     }
     if (url === "/api/admin/action" && req.method === "POST") {
