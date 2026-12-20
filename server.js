@@ -12,6 +12,14 @@ const testAdminService = createAdminService({
   MOD_COOKIE_NAME: "__Host-rmAdminTest",
   MOD_NATIVE_AGENT: "true",
 });
+const altareAdminService = createAdminService({
+  ...process.env,
+  MOD_AGENT_TOKEN: process.env.MOD_ALTARE_AGENT_TOKEN || "",
+  MOD_API_PREFIX: "/api/admin-altare/",
+  MOD_AGENT_PATH: "/api/mod-agent/altare/sync",
+  MOD_COOKIE_NAME: "__Host-rmAdminAltare",
+  MOD_NATIVE_AGENT: "true",
+});
 
 const host = process.env.MC_HOST || "psychic-celebrity.tun.ply.gg";
 const port = Number(process.env.MC_PORT || 19132);
@@ -42,6 +50,7 @@ for (const [url, type] of Object.entries({
   "/site.js": "text/javascript; charset=utf-8",
   "/admin": "text/html; charset=utf-8",
   "/admin-test": "text/html; charset=utf-8",
+  "/admin-altare": "text/html; charset=utf-8",
   "/admin.css": "text/css; charset=utf-8",
   "/admin.js": "text/javascript; charset=utf-8",
   "/admin-player.js": "text/javascript; charset=utf-8",
@@ -56,7 +65,7 @@ for (const [url, type] of Object.entries({
     "public",
     url === "/"
       ? "index.html"
-      : ["/admin", "/admin-test"].includes(url)
+      : ["/admin", "/admin-test", "/admin-altare"].includes(url)
         ? "admin.html"
         : url,
   );
@@ -151,6 +160,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (await adminService.handle(req, res, url)) return;
     if (await testAdminService.handle(req, res, url)) return;
+    if (await altareAdminService.handle(req, res, url)) return;
     if (["GET", "HEAD"].includes(req.method)) {
       if (url === "/healthz") return json(res, 200, { ok: true });
       if (url === "/api/status") return json(res, 200, await getLiveStatus());

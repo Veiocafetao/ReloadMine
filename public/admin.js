@@ -1,6 +1,9 @@
 'use strict';
 const testEnvironment = location.pathname === '/admin-test';
-const apiPrefix = testEnvironment ? '/api/admin-test/' : '/api/admin/';
+const altareEnvironment = location.pathname === '/admin-altare';
+const apiPrefix = altareEnvironment
+  ? '/api/admin-altare/'
+  : testEnvironment ? '/api/admin-test/' : '/api/admin/';
 const $ = (id) => document.getElementById(id);
 let current = null,
   selected = '',
@@ -258,7 +261,9 @@ async function refresh() {
     current = { ...current, ...update };
     $('login').hidden = true;
     $('dashboard').hidden = $('logout').hidden = false;
-    $('worldMode').textContent = testEnvironment
+    $('worldMode').textContent = altareEnvironment
+      ? 'Altare · Laboratório isolado · não é o mundo principal'
+      : testEnvironment
       ? 'MCFreeHost · Cópia de validação · não é o mundo principal'
       : current.mode === 'lab'
         ? 'Cópia de teste · ambiente isolado'
