@@ -21,6 +21,7 @@ const gearNames = {
 };
 const skinViews = new Map();
 const recentDeliveries = new Map();
+let protectionKey = '';
 const enchantNames = {
   protection: 'Proteção',
   fire_protection: 'Proteção contra fogo',
@@ -215,6 +216,8 @@ function signOut() {
   profileKey = '';
   skinViews.clear();
   recentDeliveries.clear();
+  protectionKey = '';
+  $('protectionPanel').replaceChildren();
   $('login').hidden = false;
   $('dashboard').hidden = $('logout').hidden = true;
   $('password').value = '';
@@ -273,6 +276,7 @@ async function refresh() {
     drawPlayers();
     drawHistory();
     drawChat();
+    drawProtection();
   } catch (error) {
     if (error.status === 401) signOut();
     else message(error.message);
@@ -1492,6 +1496,7 @@ function openGive(player) {
   search.focus();
 }
 async function runAction(player, action, label, payload, confirmAction = true) {
+  if (actionInProgress) return false;
   const note =
     action === 'promote'
       ? ' Isso concede comandos de operador no Minecraft.'
@@ -1522,6 +1527,301 @@ async function runAction(player, action, label, payload, confirmAction = true) {
     await refresh();
   }
   return false;
+}
+
+function protectionPeople() {
+  return [
+    ...new Map(
+      [
+        ...current.players,
+        ...(current.security?.claims || []).flatMap((c) => [
+          c.owner,
+          ...c.members,
+        ]),
+      ].map((p) => [p.id, p]),
+    ).values(),
+  ];
+}
+function drawProtection() {
+  const area = $('protectionPanel');
+  const state = current.security;
+  const key = JSON.stringify([state, current.live]);
+  if (key === protectionKey) return;
+  protectionKey = key;
+  area.replaceChildren();
+  const head = element('div', null, 'section-heading');
+  head.append(element('h2', 'Proteção de casas e baús'));
+  area.append(head);
+  if (!state) {
+    const text = element(
+      'p',
+      'O módulo de proteção está em validação na cópia do MCFreeHost. ',
+      'muted',
+    );
+    const link = element('a', 'Abrir painel de teste');
+    link.href = '/admin-test';
+    text.append(link);
+    area.append(text);
+    return;
+  }
+  if (!state.ready) {
+    area.append(element('p', state.error || 'Módulo indisponível', 'message'));
+    return;
+  }
+  const create = element('button', '＋ Proteger terreno', 'primary');
+  create.disabled = !current.live;
+  create.onclick = () => openClaimEditor();
+  head.append(create);
+  area.append(
+    element(
+      'p',
+      state.claims.length
+        ? state.claims.length +
+            ' terreno(s) cadastrado(s). Só o dono e os moradores autorizados podem construir, quebrar blocos e abrir baús nessas áreas.'
+        : 'Ainda não há terrenos cadastrados. Cadastre as casas existentes para começar a protegê-las.',
+      'muted',
+    ),
+  );
+  const form = element('form', null, 'protection-settings');
+  const inputs = {};
+  for (const [name, text] of [
+    ['enabled', 'Ativar proteção dos terrenos'],
+    ['explosions', 'Preservar blocos em explosões nas áreas'],
+    ['preventFireSpread', 'Bloquear propagação de fogo no mundo'],
+    ['inventoryAlerts', 'Alertar sobre aumentos rápidos de diamantes'],
+  ]) {
+    const label = element('label');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.checked = !!state.settings[name];
+    inputs[name] = input;
+    label.append(input, element('span', text));
+    form.append(label);
+  }
+  const save = element('button', 'Salvar regras');
+  save.type = 'submit';
+  save.disabled = !current.live;
+  form.append(save);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (actionInProgress) return;
+    save.disabled = true;
+    const settings = Object.fromEntries(
+      Object.entries(inputs).map(([k, input]) => [k, input.checked]),
+    );
+    await runAction(
+      { id: '*', name: 'do mundo' },
+      'securityConfig',
+      'Atualizar regras de proteção',
+      { revision: state.revision, settings },
+    );
+    protectionKey = '';
+    drawProtection();
+  };
+  area.append(form);
+  area.append(
+    element(
+      'p',
+      'As áreas cobrem toda a altura e bloqueiam combate entre jogadores. Funis e pistões já instalados na divisa exigem revisão: nem toda transferência automática é bloqueada. Alertas de inventário exigem análise e não geram punição automática.',
+      'protection-limits muted',
+    ),
+  );
+  const cards = element('div', null, 'claim-list');
+  for (const claim of state.claims) {
+    const card = element('article', null, 'claim-card');
+    card.append(
+      element('h3', claim.name),
+      element('p', 'Dono · ' + claim.owner.name),
+      element(
+        'p',
+        claim.dimension +
+          ' · X ' +
+          claim.minX +
+          ' a ' +
+          claim.maxX +
+          ' · Z ' +
+          claim.minZ +
+          ' a ' +
+          claim.maxZ,
+        'muted',
+      ),
+      element(
+        'p',
+        'Moradores · ' +
+          (claim.members.map((p) => p.name).join(', ') || 'somente o dono'),
+        'muted',
+      ),
+    );
+    const actions = element('div', null, 'claim-actions');
+    const edit = element('button', 'Editar área e moradores');
+    edit.disabled = !current.live;
+    edit.onclick = () => openClaimEditor(claim);
+    const remove = element('button', 'Remover proteção', 'danger');
+    remove.disabled = !current.live;
+    remove.onclick = () =>
+      runAction(
+        { id: '*', name: claim.name },
+        'claimDelete',
+        'Remover a proteção do terreno',
+        { revision: state.revision, claimId: claim.id },
+      );
+    actions.append(edit, remove);
+    card.append(actions);
+    cards.append(card);
+  }
+  area.append(cards);
+}
+function openClaimEditor(claim) {
+  const state = current.security,
+    people = protectionPeople();
+  const dialog = element('dialog', null, 'give-dialog claim-dialog');
+  const head = element('div', null, 'section-heading');
+  const close = element('button', 'Fechar');
+  close.onclick = () => dialog.close();
+  head.append(
+    element('h2', claim ? 'Editar terreno protegido' : 'Proteger uma casa'),
+    close,
+  );
+  const form = element('form', null, 'claim-form');
+  const name = element('input');
+  name.required = true;
+  name.maxLength = 48;
+  name.value = claim?.name || '';
+  const owner = element('select');
+  owner.required = true;
+  for (const p of people) owner.append(new Option(p.name, p.id));
+  owner.value =
+    claim?.owner.id ||
+    selected ||
+    people.find((p) => p.name.toLowerCase() === 'iulian205')?.id ||
+    people[0]?.id ||
+    '';
+  const dimension = element('select');
+  for (const [id, label] of [
+    ['overworld', 'Mundo normal'],
+    ['nether', 'Nether'],
+    ['the_end', 'The End'],
+  ])
+    dimension.append(new Option(label, id));
+  const fields = {};
+  const field = (labelText, input) => {
+    const label = element('label', labelText);
+    label.append(input);
+    return label;
+  };
+  form.append(
+    field('Nome da área', name),
+    field('Dono', owner),
+    field('Dimensão', dimension),
+  );
+  const coordinates = element('div', null, 'claim-coordinates');
+  for (const [key, label] of [
+    ['minX', 'X inicial'],
+    ['maxX', 'X final'],
+    ['minZ', 'Z inicial'],
+    ['maxZ', 'Z final'],
+  ]) {
+    const input = element('input');
+    input.type = 'number';
+    input.step = '1';
+    input.required = true;
+    input.min = '-29999984';
+    input.max = '29999984';
+    input.value = String(claim?.[key] || 0);
+    fields[key] = input;
+    coordinates.append(field(label, input));
+  }
+  const radius = element('input');
+  radius.type = 'number';
+  radius.min = '4';
+  radius.max = '127';
+  radius.step = '1';
+  radius.value = '16';
+  const usePosition = element('button', 'Usar posição salva do dono');
+  usePosition.type = 'button';
+  const note = element(
+    'p',
+    'Confira os limites antes de salvar. Inclua a casa, os baús e os anexos. As coordenadas são inclusivas e protegem toda a altura.',
+    'muted',
+  );
+  note.setAttribute('role', 'status');
+  usePosition.onclick = () => {
+    const p = current.players.find((p) => p.id === owner.value);
+    if (!p?.xyz || !radius.reportValidity()) {
+      note.textContent = 'Sem posição disponível para esse jogador.';
+      return;
+    }
+    const n = Number(radius.value),
+      [x, , z] = p.xyz;
+    fields.minX.value = String(x - n);
+    fields.maxX.value = String(x + n);
+    fields.minZ.value = String(z - n);
+    fields.maxZ.value = String(z + n);
+    dimension.value = p.dim;
+    if (!name.value) name.value = 'Casa de ' + p.name;
+    note.textContent =
+      'Área preenchida com a posição lida em ' +
+      time(p.seen) +
+      '. Confira se ela corresponde à casa.';
+  };
+  dimension.value = claim?.dimension || 'overworld';
+  const members = element('fieldset', null, 'claim-members');
+  members.append(element('legend', 'Moradores autorizados'));
+  const memberInputs = new Map();
+  for (const p of people) {
+    const label = element('label');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.checked = !!claim?.members.some((m) => m.id === p.id);
+    memberInputs.set(p.id, input);
+    label.append(input, element('span', p.name));
+    members.append(label);
+  }
+  const save = element('button', 'Salvar proteção', 'primary');
+  save.type = 'submit';
+  form.append(
+    field('Raio a partir da posição do dono', radius),
+    usePosition,
+    coordinates,
+    members,
+    note,
+    save,
+  );
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (actionInProgress || !form.reportValidity()) return;
+    const payload = {
+      revision: state.revision,
+      name: name.value.trim(),
+      ownerId: owner.value,
+      dimension: dimension.value,
+      ...Object.fromEntries(
+        Object.entries(fields).map(([k, input]) => [k, Number(input.value)]),
+      ),
+      members: [...memberInputs]
+        .filter(([id, input]) => input.checked && id !== owner.value)
+        .map(([id]) => id),
+      ...(claim ? { claimId: claim.id } : {}),
+    };
+    save.disabled = true;
+    note.textContent = 'Aguardando confirmação do mundo…';
+    const ok = await runAction(
+      { id: '*', name: 'do mundo' },
+      claim ? 'claimUpdate' : 'claimCreate',
+      'Salvar terreno protegido',
+      payload,
+      false,
+    );
+    if (ok) dialog.close();
+    else {
+      save.disabled = false;
+      note.textContent = $('message').textContent;
+    }
+  };
+  dialog.append(head, form);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function drawChat() {
   const feed = $('chatFeed');

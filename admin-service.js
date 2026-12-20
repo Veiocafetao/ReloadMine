@@ -17,6 +17,10 @@ const allowed = new Set([
   "setSkin",
   "broadcast",
   "privateMessage",
+  "claimCreate",
+  "claimUpdate",
+  "claimDelete",
+  "securityConfig",
 ]);
 const timeoutMs = 25000;
 const validId = (id) =>
@@ -310,6 +314,13 @@ function createAdminService(env = process.env) {
       capabilities: Array.isArray(data.capabilities)
         ? data.capabilities.filter((a) => allowed.has(a))
         : [],
+      security:
+        data.security &&
+        typeof data.security === "object" &&
+        Array.isArray(data.security.claims) &&
+        data.security.claims.length <= 64
+          ? data.security
+          : null,
       live: data.live,
       players,
       entries,
@@ -367,12 +378,17 @@ function createAdminService(env = process.env) {
     } catch {
       return reply(res, 400, { error: "Dados inválidos" });
     }
-    const p =
-      data.action === "broadcast"
-        ? data.id === "*"
-          ? { id: "*", online: true }
-          : null
-        : current.players.find((p) => p.id === data.id);
+    const p = [
+      "broadcast",
+      "claimCreate",
+      "claimUpdate",
+      "claimDelete",
+      "securityConfig",
+    ].includes(data.action)
+      ? data.id === "*"
+        ? { id: "*", online: true }
+        : null
+      : current.players.find((p) => p.id === data.id);
     if (
       !p ||
       !allowed.has(data.action) ||
@@ -391,6 +407,90 @@ function createAdminService(env = process.env) {
     )
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
+    if (
+      ["claimCreate", "claimUpdate", "claimDelete", "securityConfig"].includes(
+        data.action,
+      )
+    ) {
+      if (!current.security?.ready)
+        return reply(res, 409, {
+          error:
+            "O módulo de proteção ainda não está disponível neste servidor.",
+        });
+      const input = data.payload || {};
+      if (
+        typeof input.revision !== "string" ||
+        input.revision !== current.security.revision
+      )
+        return reply(res, 409, {
+          error: "A proteção mudou. Atualize o painel antes de salvar.",
+        });
+      payload = { revision: input.revision };
+      if (data.action === "securityConfig") {
+        const keys = [
+          "enabled",
+          "explosions",
+          "inventoryAlerts",
+          "preventFireSpread",
+        ];
+        if (!keys.every((key) => typeof input.settings?.[key] === "boolean"))
+          return reply(res, 400, { error: "Regras inválidas." });
+        payload.settings = Object.fromEntries(
+          keys.map((key) => [key, input.settings[key]]),
+        );
+      } else if (data.action === "claimDelete") {
+        if (!current.security.claims.some((c) => c.id === input.claimId))
+          return reply(res, 400, { error: "Terreno não encontrado." });
+        payload.claimId = input.claimId;
+      } else {
+        const people = [
+          ...current.players,
+          ...current.security.claims.flatMap((c) => [c.owner, ...c.members]),
+        ];
+        const bounds = [input.minX, input.maxX, input.minZ, input.maxZ];
+        if (
+          typeof input.name !== "string" ||
+          !input.name.trim() ||
+          input.name.length > 48 ||
+          /[\x00-\x1f§]/.test(input.name) ||
+          !["overworld", "nether", "the_end"].includes(input.dimension) ||
+          !bounds.every(
+            (n) => Number.isInteger(n) && Math.abs(n) <= 29999984,
+          ) ||
+          input.minX > input.maxX ||
+          input.minZ > input.maxZ ||
+          input.maxX - input.minX > 255 ||
+          input.maxZ - input.minZ > 255 ||
+          !people.some((p) => p.id === input.ownerId) ||
+          !Array.isArray(input.members) ||
+          input.members.length > 16 ||
+          !input.members.every((id) => people.some((p) => p.id === id))
+        )
+          return reply(res, 400, {
+            error:
+              "Confira o dono, os moradores e as coordenadas. O limite é 256 × 256 blocos por terreno.",
+          });
+        if (
+          data.action === "claimUpdate" &&
+          !current.security.claims.some((c) => c.id === input.claimId)
+        )
+          return reply(res, 400, { error: "Terreno não encontrado." });
+        payload = {
+          ...payload,
+          name: input.name.trim(),
+          dimension: input.dimension,
+          minX: input.minX,
+          maxX: input.maxX,
+          minZ: input.minZ,
+          maxZ: input.maxZ,
+          ownerId: input.ownerId,
+          members: [...new Set(input.members)],
+          ...(data.action === "claimCreate"
+            ? { newId: crypto.randomBytes(12).toString("hex") }
+            : { claimId: input.claimId }),
+        };
+      }
+    }
     if (data.action === "repair") {
       const { slot, signature } = data.payload || {};
       const item = p.items?.find((item) => item.slot === slot);

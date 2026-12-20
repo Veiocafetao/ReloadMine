@@ -60,6 +60,17 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
     live: true,
     mode: "lab",
     capabilities: ["repair"],
+    security: {
+      ready: true,
+      revision: "security-test:0",
+      claims: [],
+      settings: {
+        enabled: true,
+        explosions: true,
+        preventFireSpread: true,
+        inventoryAlerts: true,
+      },
+    },
     catalog: ["minecraft:bow"],
     catalogReady: true,
     itemOptions: { "minecraft:bow": { maxAmount: 1, enchantments: [] } },
@@ -140,6 +151,69 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
   ).json();
   assert.equal(result.commands.length, 1);
   assert.equal(result.commands[0].payload.message, "Apenas teste");
+  data.results = [{ id: result.commands[0].id, ok: true }];
+  await post("/api/mod-agent/test/sync", data, {
+    Authorization: "Bearer " + "t".repeat(43),
+  });
+  const claimPayload = {
+    revision: "security-test:0",
+    name: "Casa",
+    dimension: "overworld",
+    minX: -10,
+    maxX: 10,
+    minZ: -10,
+    maxZ: 10,
+    ownerId: "1",
+    members: [],
+  };
+  assert.equal(
+    (
+      await post(
+        "/api/admin-test/action",
+        {
+          id: "*",
+          action: "claimCreate",
+          payload: { ...claimPayload, maxX: 1000 },
+        },
+        { Cookie: cookie },
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin-test/action",
+        {
+          id: "*",
+          action: "claimCreate",
+          payload: { ...claimPayload, revision: "stale" },
+        },
+        { Cookie: cookie },
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await post(
+        "/api/admin-test/action",
+        { id: "*", action: "claimCreate", payload: claimPayload },
+        { Cookie: cookie },
+      )
+    ).status,
+    202,
+  );
+  const claimSync = await (
+    await post("/api/mod-agent/test/sync", data, {
+      Authorization: "Bearer " + "t".repeat(43),
+    })
+  ).json();
+  const claimCommand = claimSync.commands.find(
+    (c) => c.action === "claimCreate",
+  );
+  assert.equal(claimCommand.playerId, "*");
+  assert.match(claimCommand.payload.newId, /^[a-f0-9]{24}$/);
   assert.equal(
     (
       await post(
