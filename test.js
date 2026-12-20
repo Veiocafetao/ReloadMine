@@ -14,6 +14,7 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
   process.env.MC_HOST = '127.0.0.1';
   process.env.MC_PORT = String(await bind(probe));
   process.env.HEARTBEAT_SECRET = 'fixture';
+  process.env.WHATSAPP_INVITE = 'https://chat.whatsapp.com/testOnly123456';
   const root = 'http://127.0.0.1:' + (await bind(require('./server')));
   const get = async (url) => fetch(root + url);
   const status = async () => (await get('/api/status')).json();
@@ -21,10 +22,19 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
   assert.ok(
     html.includes('minecraft://?addExternalServer=ReloadMine|127.0.0.1:' + process.env.MC_PORT),
   );
+  assert.ok(
+    html.includes('minecraft://connect?serverUrl=127.0.0.1&amp;serverPort=' + process.env.MC_PORT),
+  );
+  assert.ok(html.includes('href="' + process.env.WHATSAPP_INVITE + '"'));
+  assert.doesNotMatch(html, /psychic-celebrity|altare\.global/);
   assert.match(html, /<link rel="icon"[^>]+href="\/reload-64.png"/);
   assert.equal((await get('/favicon.ico')).headers.get('content-type'), 'image/png');
   for (const file of [
     '/site.js',
+    '/motion.js',
+    '/bloco.svg',
+    '/vale.webp',
+    '/russo.woff2',
     '/site.css',
     '/reload-64.png',
     '/reload-180.png',
@@ -42,8 +52,8 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
     assert.equal((await get(file)).status, 200);
   for (const file of ['/api/chat', '/server.js', '/monitor-config.json'])
     assert.equal((await get(file)).status, 404);
-  assert.equal((await get('/admin')).status,200);
-  assert.equal((await get('/api/admin/state')).status,503);
+  assert.equal((await get('/admin')).status, 200);
+  assert.equal((await get('/api/admin/state')).status, 503);
   assert.equal((await status()).playersOnline, 4);
   const send = (value, secret = 'fixture') =>
     fetch(root + '/api/heartbeat', {
@@ -70,6 +80,15 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
   assert.deepEqual(data.playerNames, ['Teste']);
   assert.equal(data.chat, undefined);
   assert.equal(data.inventory, undefined);
+  const names = Array.from({ length: 128 }, (_, i) => 'Player' + i);
+  await send({
+    state: 'online',
+    playerNames: names,
+    playersOnline: 128,
+    maxPlayers: 128,
+    tunnelPingMs: 78,
+  });
+  assert.deepEqual((await status()).playerNames, names);
   await send({ state: 'offline', playerNames: ['Teste'] });
   assert.deepEqual((await status()).playerNames, []);
 });
@@ -143,6 +162,9 @@ test('Interações de entrada, cópia, gráfico, guia e falhas de rede', async (
   assert.equal(clipboard, 'psychic-celebrity.tun.ply.gg:19132');
   elements.play.click();
   assert.equal(elements.fallback.hidden, false);
+  elements.fallback.hidden = true;
+  elements.save.click();
+  assert.equal(elements.fallback.hidden, false);
   elements.tabs.children[1].onclick();
   assert.match(elements.device.textContent, /Windows/);
   for (const n of [125, 175])
@@ -161,4 +183,15 @@ test('Interações de entrada, cópia, gráfico, guia e falhas de rede', async (
   ctx.render({ state: 'offline', source: 'heartbeat', updatedAt: 200 });
   assert.equal(elements.players.children.length, 0);
   assert.equal(elements.state.textContent, 'Offline');
+});
+test('As áreas do painel são únicas e somente a lista de jogadores começa visível', () => {
+  const html = require('node:fs').readFileSync(__dirname + '/public/admin.html', 'utf8');
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, new Set(ids).size);
+  const panels = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(panels, ['rosterView', 'chatPanel', 'history', 'protectionPanel']);
+  for (const panel of panels) {
+    const tag = html.match(new RegExp('<[^>]+id="' + panel + '"[^>]*>'))[0];
+    assert.equal(tag.includes('hidden'), panel !== 'rosterView');
+  }
 });

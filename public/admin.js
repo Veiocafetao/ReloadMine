@@ -3,7 +3,9 @@ const testEnvironment = location.pathname === '/admin-test';
 const altareEnvironment = location.pathname === '/admin-altare';
 const apiPrefix = altareEnvironment
   ? '/api/admin-altare/'
-  : testEnvironment ? '/api/admin-test/' : '/api/admin/';
+  : testEnvironment
+    ? '/api/admin-test/'
+    : '/api/admin/';
 const $ = (id) => document.getElementById(id);
 let current = null,
   selected = '',
@@ -25,6 +27,56 @@ const gearNames = {
 const skinViews = new Map();
 const recentDeliveries = new Map();
 let protectionKey = '';
+let rosterKey = '',
+  historyKey = '',
+  chatKey = '',
+  latestChat = null,
+  unread = 0;
+const environment = altareEnvironment
+  ? 'Altare · Laboratório isolado'
+  : testEnvironment
+    ? 'MCFreeHost · Cópia de validação'
+    : 'ReloadMine · Mundo principal';
+$('accessWorld').textContent = environment;
+const views = [...document.querySelectorAll('[data-view]')];
+function showView(id) {
+  for (const button of views) {
+    const active = button.dataset.view === id;
+    button.setAttribute('aria-pressed', String(active));
+    $(button.dataset.view).hidden = !active;
+  }
+  if (id === 'chatPanel') {
+    unread = 0;
+    $('unread').hidden = true;
+    $('chatFeed').scrollTop = $('chatFeed').scrollHeight;
+  }
+  if (id === 'history' && current) drawHistory();
+  const bar = document.querySelector('.sections');
+  if (current && bar.getBoundingClientRect().top <= 0) bar.scrollIntoView();
+}
+for (const button of views) {
+  button.setAttribute('aria-controls', button.dataset.view);
+  button.onclick = () => showView(button.dataset.view);
+}
+for (const button of document.querySelectorAll('[data-filter]')) {
+  button.onclick = () => {
+    $('search').value = '';
+    $('filter').value = button.dataset.filter;
+    showView('rosterView');
+    drawPlayers();
+  };
+}
+function animateChange(node) {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    node.animate(
+      [
+        { opacity: 0.4, transform: 'translateY(6px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 230, easing: 'ease-out' },
+    );
+}
+
 const enchantNames = {
   protection: 'Proteção',
   fire_protection: 'Proteção contra fogo',
@@ -177,10 +229,18 @@ function element(tag, value, className) {
   if (className) el.className = className;
   return el;
 }
+let messageTimer;
 function message(value) {
-  $('message').hidden = !value;
+  clearTimeout(messageTimer);
+  $('notice').hidden = !value;
   $('message').textContent = value || '';
+  if (
+    value === 'Ação confirmada pelo servidor.' ||
+    value === 'Sessão encerrada.'
+  )
+    messageTimer = setTimeout(() => message(''), 4000);
 }
+$('dismiss').onclick = () => message('');
 function time(value) {
   return Number.isFinite(value)
     ? new Date(value).toLocaleString('pt-BR', {
@@ -210,7 +270,10 @@ async function api(path, body) {
   }
   return data;
 }
+let sessionRevision = 0;
 function signOut() {
+  sessionRevision++;
+  message('');
   clearInterval(timer);
   current = null;
   selected = '';
@@ -220,10 +283,23 @@ function signOut() {
   skinViews.clear();
   recentDeliveries.clear();
   protectionKey = '';
+  rosterKey = historyKey = chatKey = '';
+  latestChat = null;
+  unread = 0;
+  $('unread').hidden = true;
+  for (const dialog of document.querySelectorAll('dialog[open]'))
+    dialog.close();
+  $('chatRecipient').replaceChildren(new Option('Todos os jogadores', '*'));
   $('protectionPanel').replaceChildren();
   $('login').hidden = false;
   $('dashboard').hidden = $('logout').hidden = true;
   $('password').value = '';
+  $('search').value = $('eventSearch').value = '';
+  $('filter').value = 'all';
+  kind = '';
+  for (const item of $('eventTabs').children)
+    item.setAttribute('aria-pressed', String(item.dataset.kind === ''));
+  showView('rosterView');
   for (const id of ['players', 'profile', 'events', 'chatFeed'])
     $(id).replaceChildren();
   $('chatMessage').value = '';
@@ -256,18 +332,21 @@ $('logout').onclick = async () => {
 async function refresh() {
   if (requesting) return;
   requesting = true;
+  const revision = sessionRevision;
   try {
     const update = await api('state');
+    if (revision !== sessionRevision) return;
     current = { ...current, ...update };
     $('login').hidden = true;
     $('dashboard').hidden = $('logout').hidden = false;
-    $('worldMode').textContent = altareEnvironment
-      ? 'Altare · Laboratório isolado · não é o mundo principal'
-      : testEnvironment
-      ? 'MCFreeHost · Cópia de validação · não é o mundo principal'
-      : current.mode === 'lab'
+    $('worldMode').textContent =
+      !altareEnvironment && !testEnvironment && current.mode === 'lab'
         ? 'Cópia de teste · ambiente isolado'
-        : 'ReloadMine · Mundo principal';
+        : environment;
+    $('dashboard').classList.toggle(
+      'lab',
+      altareEnvironment || testEnvironment || current.mode === 'lab',
+    );
     $('connection').textContent = current.live
       ? 'Servidor conectado'
       : 'Monitor desconectado';
@@ -279,10 +358,11 @@ async function refresh() {
     $('banned').textContent = current.players.filter((p) => p.blocked).length;
     $('muted').textContent = current.players.filter((p) => p.muted).length;
     drawPlayers();
-    drawHistory();
+    if (!$('history').hidden) drawHistory();
     drawChat();
     drawProtection();
   } catch (error) {
+    if (revision !== sessionRevision) return;
     if (error.status === 401) signOut();
     else message(error.message);
   } finally {
@@ -312,6 +392,7 @@ function drawPlayers() {
         (filter === 'all' ||
           (filter === 'online' && p.online) ||
           (filter === 'blocked' && p.blocked) ||
+          (filter === 'muted' && p.muted) ||
           (filter === 'operator' && p.role === 'operator')),
     )
     .sort(
@@ -320,12 +401,27 @@ function drawPlayers() {
     );
   const p = people.find((p) => p.id === selected) || people[0];
   const roster = $('players');
-  roster.replaceChildren();
+  $('matched').textContent = people.length + ' de ' + current.players.length;
+  const listKey = JSON.stringify([
+    p?.id,
+    people.map((v) => [v.id, v.name, v.online, v.blocked, v.skin?.at]),
+  ]);
+  if (listKey !== rosterKey) roster.replaceChildren();
   if (!p) {
+    if (listKey === rosterKey) return;
+    rosterKey = listKey;
     $('profile').replaceChildren(
       element('p', 'Nenhum jogador encontrado.', 'muted'),
     );
-    roster.append(element('p', 'Nenhum jogador registrado.', 'muted'));
+    roster.append(
+      element(
+        'p',
+        current.players.length
+          ? 'Nenhum resultado para esse filtro.'
+          : 'Nenhum jogador registrado.',
+        'muted',
+      ),
+    );
     profileKey = '';
     return;
   }
@@ -339,33 +435,40 @@ function drawPlayers() {
     selectedSignature = p.items[0].signature || null;
     itemQuantity = 1;
   }
-  for (const player of people) {
-    const btn = element(
-      'button',
-      null,
-      'player' +
-        (player.online ? ' online' : '') +
-        (player.id === selected ? ' selected' : ''),
-    );
-    const info = element('div');
-    info.append(
-      element('strong', player.name),
-      element(
-        'span',
-        player.blocked ? 'Bloqueado' : player.online ? 'Online' : 'Offline',
-        'player-state',
-      ),
-    );
-    btn.append(avatar(player), info);
-    btn.onclick = () => {
-      if (selected !== player.id) {
-        selectedSlot = null;
-        selectedSignature = null;
-      }
-      selected = player.id;
-      drawPlayers();
-    };
-    roster.append(btn);
+  if (listKey !== rosterKey) {
+    rosterKey = listKey;
+    for (const player of people) {
+      const btn = element(
+        'button',
+        null,
+        'player' +
+          (player.online ? ' online' : '') +
+          (player.id === selected ? ' selected' : ''),
+      );
+      const info = element('div');
+      info.append(
+        element('strong', player.name),
+        element(
+          'span',
+          player.blocked ? 'Bloqueado' : player.online ? 'Online' : 'Offline',
+          'player-state',
+        ),
+      );
+      btn.append(avatar(player), info);
+      btn.setAttribute('aria-pressed', String(player.id === selected));
+      btn.onclick = () => {
+        if (selected !== player.id) {
+          selectedSlot = null;
+          selectedSignature = null;
+        }
+        selected = player.id;
+        drawPlayers();
+        animateChange($('profile'));
+        if (matchMedia('(max-width:820px)').matches)
+          $('profile').scrollIntoView({ block: 'start' });
+      };
+      roster.append(btn);
+    }
   }
   const key = JSON.stringify([
     p.id,
@@ -392,7 +495,21 @@ function drawPlayers() {
   ]);
   if (key !== profileKey && document.activeElement?.id !== 'itemQuantity') {
     profileKey = key;
+    const focused = $('profile').contains(document.activeElement)
+      ? document.activeElement
+      : null;
     drawProfile(p);
+    if (focused) {
+      const replacement = [
+        ...$('profile').querySelectorAll('button,input'),
+      ].find(
+        (el) =>
+          el.className === focused.className &&
+          el.textContent === focused.textContent &&
+          el.getAttribute('aria-label') === focused.getAttribute('aria-label'),
+      );
+      replacement?.focus({ preventScroll: true });
+    }
   }
   const readAt = $('profileReadAt');
   if (readAt) readAt.textContent = 'Última leitura · ' + time(p.seen);
@@ -429,7 +546,16 @@ function slot(item, key, name, player) {
     selectedSignature = item?.signature || null;
     itemQuantity = 1;
     profileKey = '';
-    drawProfile(current.players.find((p) => p.id === player.id) || player);
+    drawPlayers();
+    const detail = $('profile').querySelector('.detail');
+    if (detail) {
+      animateChange(detail);
+      if (
+        typeof key !== 'number' ||
+        detail.getBoundingClientRect().top > innerHeight - 80
+      )
+        detail.scrollIntoView({ block: 'nearest' });
+    }
   };
   return box;
 }
@@ -465,6 +591,9 @@ function drawProfile(p) {
   );
   const hero = element('div', null, 'profile-hero');
   const summary = element('div', null, 'profile-summary');
+  const jump = element('button', 'Inventário ↓', 'jump');
+  jump.onclick = () => heading.scrollIntoView({ block: 'start' });
+  head.append(jump);
   summary.append(head);
   const skinTools = element('div', null, 'skin-tools');
   skinTools.append(
@@ -513,7 +642,7 @@ function drawProfile(p) {
   const uploadLabel = element('label', 'Importar skin PNG', 'upload-label');
   uploadLabel.append(upload);
   skinTools.append(uploadLabel);
-  summary.append(skinTools);
+
   const info = element('div', null, 'profile-data');
   info.append(
     dataRow('Vida', p.hp),
@@ -600,14 +729,26 @@ function drawProfile(p) {
   }
   const heading = element('div', null, 'inventory-heading');
   heading.append(
-    element('h3', 'Inventário do jogador'),
+    element('h3', 'Inventário'),
     element(
       'span',
       p.online ? 'Leitura em tempo real' : 'Última leitura salva',
       'muted',
     ),
   );
-  summary.append(controls);
+  const dm = element('button', 'Mensagem', 'direct');
+  dm.disabled = !current.live || !p.online;
+  dm.onclick = () => {
+    if (!current?.players.some((person) => person.id === p.id && person.online))
+      return;
+    $('chatRecipient').value = p.id;
+    if ($('chatRecipient').value !== p.id) return;
+    showView('chatPanel');
+    drawChat();
+    $('chatMessage').focus();
+  };
+  controls.prepend(dm);
+  summary.append(controls, skinTools);
   hero.append(playerFigure(p), summary);
   profile.append(hero, heading);
   const compare = element('button', 'Comparar leituras', 'compare-button');
@@ -1254,7 +1395,7 @@ function openEditEnchantments(player, item) {
   dialog.showModal();
 }
 function openGive(player) {
-  const dialog = element('dialog', null, 'give-dialog');
+  const dialog = element('dialog', null, 'give-dialog delivery-dialog');
   const head = element('div', null, 'section-heading');
   const close = element('button', 'Fechar');
   close.onclick = () => dialog.close();
@@ -1281,7 +1422,7 @@ function openGive(player) {
   const idLabel = element('label', 'ID do item', 'item-id-label');
   const idInput = element('input');
   idInput.placeholder = 'minecraft:diamond_sword';
-  idInput.pattern = '[a-z0-9_.-]+:[a-z0-9_./-]+';
+  idInput.pattern = String.raw`[a-z0-9_.\-]+:[a-z0-9_.\/\-]+`;
   idInput.maxLength = 160;
   idInput.required = true;
   idInput.autocomplete = 'off';
@@ -1493,7 +1634,9 @@ function openGive(player) {
       note.textContent = $('message').textContent;
     }
   };
-  dialog.append(head, recipient, recent, search, grid, pagination, form);
+  const catalogPane = element('div', null, 'catalog-pane');
+  catalogPane.append(search, grid, pagination);
+  dialog.append(head, recipient, recent, catalogPane, form);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog);
   draw();
@@ -1560,12 +1703,10 @@ function drawProtection() {
   if (!state) {
     const text = element(
       'p',
-      'O módulo de proteção está em validação na cópia do MCFreeHost. ',
+      'O monitor ainda não enviou as regras de proteção deste mundo.',
       'muted',
     );
-    const link = element('a', 'Abrir painel de teste');
-    link.href = '/admin-test';
-    text.append(link);
+
     area.append(text);
     return;
   }
@@ -1833,23 +1974,33 @@ function drawChat() {
   const previousScroll = feed.scrollTop;
   const atEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 35;
   const entries = current.entries.filter((e) => e.type === 'chat').slice(-150);
-  const fragment = document.createDocumentFragment();
-  for (const e of entries) {
-    const row = element('div', null, 'chat-entry');
-    row.append(
-      element('strong', e.name),
-      element('time', time(e.at)),
-      element('p', e.text),
-    );
-    fragment.append(row);
+  if (latestChat !== null && $('chatPanel').hidden) {
+    unread += entries.filter((e) => e.at > latestChat).length;
+    $('unread').textContent = String(unread);
+    $('unread').hidden = unread === 0;
   }
-  if (!entries.length)
-    fragment.append(
-      element('p', 'Nenhuma mensagem pública registrada.', 'muted'),
-    );
-  feed.replaceChildren(fragment);
-  if (atEnd) feed.scrollTop = feed.scrollHeight;
-  else feed.scrollTop = previousScroll;
+  latestChat = entries.at(-1)?.at || 0;
+  const key = JSON.stringify(entries);
+  if (key !== chatKey) {
+    chatKey = key;
+    const fragment = document.createDocumentFragment();
+    for (const e of entries) {
+      const row = element('div', null, 'chat-entry');
+      row.append(
+        element('strong', e.name),
+        element('time', time(e.at)),
+        element('p', e.text),
+      );
+      fragment.append(row);
+    }
+    if (!entries.length)
+      fragment.append(
+        element('p', 'Nenhuma mensagem pública registrada.', 'muted'),
+      );
+    feed.replaceChildren(fragment);
+    if (atEnd) feed.scrollTop = feed.scrollHeight;
+    else feed.scrollTop = previousScroll;
+  }
   const select = $('chatRecipient'),
     value = select.value;
   if (document.activeElement !== select) {
@@ -1926,6 +2077,9 @@ function drawHistory() {
     )
     .slice(-300)
     .reverse();
+  const key = JSON.stringify(entries);
+  if (historyKey === key) return;
+  historyKey = key;
   const frag = document.createDocumentFragment();
   for (const e of entries) {
     const row = element('div', null, 'event ' + e.type);

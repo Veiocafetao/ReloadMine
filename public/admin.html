@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#120f20" />
+    <link rel="apple-touch-icon" href="/reload-180.png" />
     <title>ReloadMine • Administração</title>
     <link rel="icon" href="/reload-64.png" />
     <link rel="stylesheet" href="/admin.css" />
@@ -16,73 +18,94 @@
     <header>
       <nav>
         <a class="brand" href="/"
-          ><img
-            src="/reload-180.png"
-            width="40"
-            height="40"
-            alt=""
-          />Reload<span>Mine</span></a
-        ><span class="nav-label">Central de administração</span
-        ><a class="back" href="/">Site do servidor ↗</a
-        ><button id="logout" hidden>Sair</button>
+          ><img src="/reload-180.png" width="42" height="42" alt="" />Reload<span>Mine</span></a
+        >
+        <span class="nav-label">Administração</span>
+        <a class="back" href="/">Ver site ↗</a>
+        <button id="logout" hidden>Sair</button>
       </nav>
     </header>
     <main>
       <section id="login" class="login">
-        <img src="/reload-180.png" width="72" height="72" alt="" />
-        <h1>Painel de moderação</h1>
-        <p>Entre com sua conta administrativa.</p>
-        <form id="loginForm">
-          <label
-            >Usuário<input
-              id="username"
-              name="username"
-              autocomplete="username"
-              maxlength="40"
-              required /></label
-          ><label
-            >Senha<input
-              type="password"
-              id="password"
-              name="password"
-              autocomplete="current-password"
-              maxlength="128"
-              required /></label
-          ><button class="primary" type="submit">Acessar painel</button>
-        </form>
-      </section>
-      <p id="message" role="status" class="message" hidden></p>
-      <section id="dashboard" hidden>
-        <div class="title">
-          <div>
-            <p id="worldMode" class="world-label">ReloadMine</p>
-            <h1>Central de moderação</h1>
-            <p class="subtitle">
-              Acompanhe a comunidade e gerencie o mundo em tempo real.
-            </p>
-          </div>
-          <span id="connection" class="status">Aguardando monitor</span>
+        <div class="access">
+          <img src="/reload-180.png" width="76" height="76" alt="ReloadMine" />
+          <p id="accessWorld">Mundo principal</p>
+          <h1>Painel de moderação</h1>
+          <p>Entre com sua conta administrativa.</p>
+          <form id="loginForm">
+            <label
+              >Usuário<input
+                id="username"
+                name="username"
+                autocomplete="username"
+                maxlength="40"
+                required /></label
+            ><label
+              >Senha<input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                maxlength="128"
+                required /></label
+            ><button class="primary" type="submit">Acessar painel</button>
+          </form>
         </div>
-        <div class="overview">
-          <div class="online-stat">
-            <span>Jogadores online</span><strong id="total">—</strong>
+      </section>
+      <div id="notice" class="message" hidden>
+        <span id="message" role="status"></span
+        ><button id="dismiss" aria-label="Fechar aviso">×</button>
+      </div>
+      <section id="dashboard" hidden>
+        <div class="banner">
+          <div class="title">
+            <p id="worldMode" class="world-label">ReloadMine</p>
+            <h1>Moderação</h1>
+            <span id="connection" class="status">Aguardando monitor</span>
           </div>
-          <div>
-            <span>Jogadores registrados</span><strong id="known">—</strong>
+          <div class="overview" aria-label="Filtrar jogadores">
+            <button data-filter="online"><strong id="total">—</strong>Online</button>
+            <button data-filter="all"><strong id="known">—</strong>Registrados</button>
+            <button data-filter="blocked"><strong id="banned">—</strong>Bloqueados</button>
+            <button data-filter="muted"><strong id="muted">—</strong>Silenciados</button>
           </div>
-          <div><span>Bloqueados</span><strong id="banned">—</strong></div>
-          <div><span>Silenciados</span><strong id="muted">—</strong></div>
+        </div>
+        <div class="sections" role="group" aria-label="Áreas de moderação">
+          <button data-view="rosterView" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="9" cy="8" r="3.6" />
+              <path
+                d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 4 5v1"
+              /></svg
+            >Jogadores
+          </button>
+          <button data-view="chatPanel" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path d="M20 12a8 8 0 0 1-12 7l-5 2 1.6-5A9 9 0 1 1 20 12Z" />
+              <path d="M8 10h8m-8 4h5" /></svg
+            >Chat<span id="unread" hidden></span>
+          </button>
+          <button data-view="history" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v6l4 2" /></svg
+            >Histórico
+          </button>
+          <button data-view="protectionPanel" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6zM8 12l3 3 5-6" /></svg
+            >Proteção
+          </button>
         </div>
         <section
+          hidden
           id="protectionPanel"
           class="panel world-protection"
           aria-label="Proteção de casas e baús"
         ></section>
-        <div class="layout">
+        <div class="layout" id="rosterView">
           <section class="panel roster">
             <div class="section-heading">
               <h2>Jogadores</h2>
-              <span class="muted">Gamertags</span>
+              <span class="muted" id="matched"></span>
             </div>
             <input
               id="search"
@@ -93,6 +116,7 @@
               <option value="all">Todos</option>
               <option value="online">Online</option>
               <option value="blocked">Bloqueados</option>
+              <option value="muted">Silenciados</option>
               <option value="operator">Operadores</option>
             </select>
             <div id="players"></div>
@@ -101,72 +125,60 @@
             <div id="profile"><p class="muted">Selecione um jogador.</p></div>
           </section>
         </div>
-        <div class="communications">
-          <section class="panel chat-panel" id="chatPanel">
-            <div class="section-heading">
-              <h2>Chat do servidor</h2>
-              <span class="live-mark">● Ao vivo</span>
-            </div>
-            <p class="muted">Mensagens públicas e comunicação da equipe.</p>
-            <div id="chatFeed" aria-live="off" class="chat-feed"></div>
-            <form id="chatForm" class="chat-form">
-              <label for="chatRecipient">Enviar para</label>
-              <select id="chatRecipient">
-                <option value="*">Todos os jogadores</option>
-              </select>
-              <label class="sr-only" for="chatMessage">Mensagem</label>
-              <div class="composer">
-                <input
-                  id="chatMessage"
-                  maxlength="200"
-                  placeholder="Escreva uma mensagem…"
-                  required
-                  autocomplete="off"
-                /><button type="submit" id="sendChat" class="primary">
-                  Enviar ↗
-                </button>
-              </div>
-              <p id="chatNotice" class="muted"></p>
-            </form>
-          </section>
-          <section class="panel timeline">
-            <div class="timeline-head">
-              <h2>Histórico do mundo</h2>
-              <span class="muted">Até 7 dias · atividade registrada</span>
-            </div>
-            <div class="timeline-filters">
-              <div id="eventTabs" role="group" aria-label="Tipo de atividade">
-                <button data-kind="" aria-pressed="true">Tudo</button
-                ><button data-kind="chat" aria-pressed="false">
-                  Chat público</button
-                ><button data-kind="activity" aria-pressed="false">
-                  Atividade</button
-                ><button data-kind="session" aria-pressed="false">
-                  Entradas e saídas</button
-                ><button data-kind="action" aria-pressed="false">
-                  Moderação</button
-                ><button data-kind="security" aria-pressed="false">
-                  Proteção e alertas
-                </button>
-              </div>
+
+        <section class="panel chat-panel" id="chatPanel" hidden>
+          <div class="section-heading">
+            <h2>Chat do servidor</h2>
+            <span class="live-mark">● Ao vivo</span>
+          </div>
+          <p class="muted">Mensagens públicas e comunicação da equipe.</p>
+          <div id="chatFeed" aria-live="off" class="chat-feed"></div>
+          <form id="chatForm" class="chat-form">
+            <label for="chatRecipient">Enviar para</label>
+            <select id="chatRecipient">
+              <option value="*">Todos os jogadores</option>
+            </select>
+            <label class="sr-only" for="chatMessage">Mensagem</label>
+            <div class="composer">
               <input
-                id="eventSearch"
-                type="search"
-                placeholder="Buscar mensagem ou jogador"
-                aria-label="Buscar histórico"
-              />
+                id="chatMessage"
+                maxlength="200"
+                placeholder="Escreva uma mensagem…"
+                required
+                autocomplete="off"
+              /><button type="submit" id="sendChat" class="primary">Enviar ↗</button>
             </div>
-            <div id="events"></div>
-          </section>
-        </div>
+            <p id="chatNotice" class="muted"></p>
+          </form>
+        </section>
+        <section class="panel timeline" id="history" hidden>
+          <div class="timeline-head">
+            <h2>Histórico do mundo</h2>
+            <span class="muted">Últimos 7 dias</span>
+          </div>
+          <div class="timeline-filters">
+            <div id="eventTabs" role="group" aria-label="Tipo de atividade">
+              <button data-kind="" aria-pressed="true">Tudo</button
+              ><button data-kind="chat" aria-pressed="false">Chat público</button
+              ><button data-kind="activity" aria-pressed="false">Atividade</button
+              ><button data-kind="session" aria-pressed="false">Entradas e saídas</button
+              ><button data-kind="action" aria-pressed="false">Moderação</button
+              ><button data-kind="security" aria-pressed="false">Proteção e alertas</button>
+            </div>
+            <input
+              id="eventSearch"
+              type="search"
+              placeholder="Buscar mensagem ou jogador"
+              aria-label="Buscar histórico"
+            />
+          </div>
+          <div id="events"></div>
+        </section>
       </section>
     </main>
     <footer>
       ReloadMine · Acesso administrativo privado
-      <span
-        >Texturas de Minecraft © Mojang AB · Painel da comunidade
-        ReloadMine</span
-      >
+      <span>Texturas de Minecraft © Mojang AB · Painel da comunidade ReloadMine</span>
     </footer>
   </body>
 </html>

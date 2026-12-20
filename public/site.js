@@ -33,9 +33,10 @@ for (const button of document.querySelectorAll('[data-copy]')) {
     show({ host: 'Endereço copiado', port: 'Porta copiada', both: 'IP e porta copiados' }[key]);
   });
 }
-el('play').addEventListener('click', () => {
-  el('fallback').hidden = false;
-});
+for (const id of ['play', 'save'])
+  el(id).addEventListener('click', () => {
+    el('fallback').hidden = false;
+  });
 const tabs = [...el('tabs').children];
 function device(pc) {
   tabs.forEach((button, i) => button.setAttribute('aria-pressed', String(i === Number(pc))));
@@ -113,17 +114,23 @@ function render(data) {
   text('ping', ping == null ? '—' : ping + ' ms');
   text(
     'source',
-    source === 'heartbeat' ? 'Servidor → túnel' : source === 'probe' ? 'Site → servidor' : 'Sem sinal',
+    source === 'heartbeat'
+      ? 'Servidor → túnel'
+      : source === 'probe'
+        ? 'Site → servidor'
+        : 'Sem sinal',
   );
   text(
     'note',
     ping == null
       ? 'Sem medição disponível agora.'
-      : 'A latência do servidor e o tempo de resposta do site podem diferir do ping no jogo.',
+      : source === 'heartbeat'
+        ? 'Ping entre o servidor e o túnel de conexão. O seu ping no jogo pode variar.'
+        : 'Tempo de resposta do servidor ao site. O seu ping no jogo pode variar.',
   );
   chart(ping, source, data.updatedAt);
   text('web', Number.isFinite(data.webMs) ? data.webMs + ' ms' : '—');
-  text('playersN', n == null ? '' : '· ' + n);
+  text('playersN', n == null ? '' : String(n));
   const players = el('players');
   players.replaceChildren();
   if (names.length) {
@@ -141,7 +148,7 @@ function render(data) {
         unknown: 'Não foi possível consultar a lista agora.',
         online:
           n === 0
-            ? 'O mundo está vazio. Que tal entrar?'
+            ? 'Ninguém jogando agora. Que tal entrar?'
             : 'O servidor confirmou a contagem. Nomes indisponíveis.',
       }[state],
     );
@@ -151,7 +158,10 @@ async function refresh() {
   el('refresh').disabled = true;
   const start = performance.now();
   try {
-    const res = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const res = await fetch('/api/status', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    });
     if (!res.ok) throw Error();
     const data = await res.json();
     render({ ...data, webMs: Math.round(performance.now() - start) });
@@ -165,7 +175,9 @@ el('refresh').onclick = async () => {
   el('refresh').classList.add('busy');
   setTimeout(() => el('refresh').classList.remove('busy'), 600);
   await refresh();
-  show(document.body.dataset.state === 'unknown' ? 'Sem resposta do servidor' : 'Status atualizado');
+  show(
+    document.body.dataset.state === 'unknown' ? 'Sem resposta do servidor' : 'Status atualizado',
+  );
 };
 refresh();
 setInterval(() => {

@@ -25,6 +25,10 @@ const host = process.env.MC_HOST || "psychic-celebrity.tun.ply.gg";
 const port = Number(process.env.MC_PORT || 19132);
 const secret = process.env.HEARTBEAT_SECRET;
 const max = Number(process.env.MAX_PLAYERS) || 30;
+const invite = process.env.WHATSAPP_INVITE || "";
+const whatsapp = /^https:\/\/chat\.whatsapp\.com\/[a-z0-9_-]{8,64}$/i.test(invite)
+  ? '<a href="' + invite + '" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>'
+  : "";
 if (
   !/^[a-z0-9.-]+$/i.test(host) ||
   !Number.isInteger(port) ||
@@ -59,6 +63,10 @@ for (const [url, type] of Object.entries({
   "/item-atlas.png": "image/png",
   "/default-skin.png": "image/png",
   "/world-icon.jpg": "image/jpeg",
+  "/vale.webp": "image/webp",
+  "/bloco.svg": "image/svg+xml",
+  "/russo.woff2": "font/woff2",
+  "/motion.js": "text/javascript; charset=utf-8",
 })) {
   const file = path.join(
     __dirname,
@@ -75,7 +83,9 @@ for (const [url, type] of Object.entries({
       data
         .toString()
         .replaceAll("psychic-celebrity.tun.ply.gg", host)
-        .replaceAll("19132", String(port)),
+        .replaceAll("19132", String(port))
+        .replace('id="cap">/ 30', 'id="cap">/ ' + max)
+        .replace("<!--whatsapp-->", whatsapp),
     );
   assets.set(url, {
     data,
@@ -214,7 +224,7 @@ const server = http.createServer(async (req, res) => {
           online && Array.isArray(b.playerNames)
             ? b.playerNames
                 .filter((n) => typeof n === "string")
-                .slice(0, 50)
+                .slice(0, 128)
                 .map((n) => n.slice(0, 32))
             : [],
         maxPlayers:
