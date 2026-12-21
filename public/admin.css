@@ -1659,9 +1659,34 @@ body:has(#login:not([hidden])) footer {
   padding: 7px;
 }
 .enchantment-choice input[type='number'] {
-  width: 66px;
+  width: 92px;
   padding: 7px;
   font-size: 14px;
+}
+.native-enchantment-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px 13px;
+  color: var(--gold);
+  line-height: 1.25;
+  font-size: 13px;
+}
+.native-enchantment-toggle input {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--gold);
+}
+.native-level-tools {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 13px 10px;
+}
+.native-level-tools input {
+  width: 100%;
+  margin: 0;
 }
 .enchantment-choice[hidden] {
   display: none;
@@ -2484,7 +2509,7 @@ body:has(#login:not([hidden])) footer {
     flex: 1;
   }
   .enchantment-choice input[type='number'] {
-    width: 56px;
+    width: 84px;
     flex: none;
   }
 

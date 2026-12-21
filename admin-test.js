@@ -301,6 +301,28 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
     ["cleanupNow", "upgrade"],
   );
   assert.equal(batch.commands[1].payload.slot, 7);
+  upgraded.capabilities.push("nativeEnchantments");
+  upgraded.results = batch.commands.map(({ id }) => ({ id, ok: true }));
+  await sync(upgraded);
+  const request = {
+    slot: 7,
+    signature: "a".repeat(16),
+    enchantments: [
+      { id: "lunge", level: 32767 },
+      { id: "sharpness", level: 10 },
+    ],
+    advanced: true,
+  };
+  assert.equal(
+    await send("1", "enchant", {
+      ...request,
+      enchantments: [{ id: "lunge", level: 32768 }],
+    }),
+    400,
+  );
+  assert.equal(await send("1", "enchant", request), 202);
+  const advancedBatch = await sync(upgraded);
+  assert.deepEqual(advancedBatch.commands[0].payload, request);
 });
 
 test("Login, sessão exclusiva, origem, sincronização privada e confirmação de ação", async (t) => {

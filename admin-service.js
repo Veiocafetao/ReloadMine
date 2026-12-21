@@ -33,10 +33,10 @@ const validId = (id) =>
   !/[\x00-\x1f\x7f]/.test(id);
 const digest = (value) =>
   crypto.createHash("sha256").update(value).digest("hex");
-function validEnchantments(entries) {
+function validEnchantments(entries, native = false) {
   return (
     Array.isArray(entries) &&
-    entries.length <= 20 &&
+    entries.length <= (native ? 42 : 20) &&
     entries.every(
       (e) =>
         e &&
@@ -44,7 +44,7 @@ function validEnchantments(entries) {
         /^(?:minecraft:)?[a-z0-9_]{1,80}$/.test(e.id) &&
         Number.isInteger(e.level) &&
         e.level >= 1 &&
-        e.level <= 255,
+        e.level <= (native ? 32767 : 255),
     ) &&
     new Set(entries.map((e) => e.id.replace(/^minecraft:/, ""))).size ===
       entries.length
@@ -316,7 +316,9 @@ function createAdminService(env = process.env) {
       mode: data.mode === "lab" ? "lab" : "production",
       cleanup: typeof data.cleanup?.revision === "string" ? data.cleanup : null,
       capabilities: Array.isArray(data.capabilities)
-        ? data.capabilities.filter((a) => allowed.has(a))
+        ? data.capabilities.filter(
+            (a) => allowed.has(a) || a === "nativeEnchantments",
+          )
         : [],
       security:
         data.security &&
@@ -571,7 +573,12 @@ function createAdminService(env = process.env) {
       payload = { mode, value, expectedXp, expectedLevel };
     }
     if (data.action === "give") {
-      const { itemId, quantity, enchantments = [] } = data.payload || {};
+      const {
+        itemId,
+        quantity,
+        enchantments = [],
+        advanced = false,
+      } = data.payload || {};
       if (
         typeof itemId !== "string" ||
         itemId.length > 160 ||
@@ -583,11 +590,13 @@ function createAdminService(env = process.env) {
         return reply(res, 400, {
           error: "Item ou quantidade inválida (1 a 64).",
         });
-      if (!validEnchantments(enchantments))
+      const native = current.capabilities?.includes("nativeEnchantments");
+      if (!validEnchantments(enchantments, native) || (advanced && !native))
         return reply(res, 400, { error: "Encantamentos inválidos." });
       payload = {
         itemId,
         quantity,
+        ...(native && advanced === true ? { advanced: true } : {}),
         ...(enchantments.length
           ? {
               enchantments: enchantments.map(({ id, level }) => ({
@@ -621,7 +630,12 @@ function createAdminService(env = process.env) {
       payload = { png };
     }
     if (data.action === "enchant") {
-      const { slot, signature, enchantments } = data.payload || {};
+      const {
+        slot,
+        signature,
+        enchantments,
+        advanced = false,
+      } = data.payload || {};
       const item = p.items?.find((item) => item.slot === slot);
       if (
         !item ||
@@ -631,11 +645,13 @@ function createAdminService(env = process.env) {
         return reply(res, 409, {
           error: "O inventário mudou. Selecione o item novamente.",
         });
-      if (!validEnchantments(enchantments))
+      const native = current.capabilities?.includes("nativeEnchantments");
+      if (!validEnchantments(enchantments, native) || (advanced && !native))
         return reply(res, 400, { error: "Encantamentos inválidos." });
       payload = {
         slot,
         signature,
+        ...(native && advanced === true ? { advanced: true } : {}),
         enchantments: enchantments.map(({ id, level }) => ({ id, level })),
       };
     }

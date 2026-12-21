@@ -183,6 +183,7 @@ const enchantNames = {
   density: 'Densidade',
   breach: 'Ruptura',
   wind_burst: 'Rajada de vento',
+  lunge: 'Investida (Lunge)',
 };
 function durabilityMeter(item) {
   const progress = element('progress', null, 'durability-meter');
@@ -1290,11 +1291,14 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
   const allowed = new Set(
     (options?.enchantments || []).map((id) => id.replace(/^minecraft:/, '')),
   );
-  const types = (current.enchantmentTypes || []).filter(
+  const native = current.capabilities?.includes('nativeEnchantments');
+  const compatible = (current.enchantmentTypes || []).filter(
     (type) =>
       allowed.has(type.id.replace(/^minecraft:/, '')) ||
       existing.has(type.id.replace(/^minecraft:/, '')),
   );
+  const types =
+    native && compatible.length ? [...current.enchantmentTypes] : compatible;
   for (const [name, level] of existing)
     if (!types.some((type) => type.id.replace(/^minecraft:/, '') === name))
       types.push({ id: name, maxLevel: level });
@@ -1305,7 +1309,10 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
   const title = element('summary', 'Encantamentos');
   const tools = element('div', null, 'enchantment-tools');
   const preset = element('button', '✦ Máximos compatíveis');
-  const maximum = element('button', 'Maximizar selecionados');
+  const maximum = element(
+    'button',
+    native ? 'Máximo normal dos selecionados' : 'Maximizar selecionados',
+  );
   const clear = element('button', 'Limpar');
   for (const button of [preset, maximum, clear]) button.type = 'button';
   tools.append(preset, maximum, clear);
@@ -1317,6 +1324,52 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
   search.setAttribute('aria-label', 'Filtrar encantamentos');
   const list = element('div', null, 'enchantment-choices');
   node.append(title, tools, search, list, notice);
+  const advanced = element('input');
+  advanced.type = 'checkbox';
+  advanced.checked = !!(
+    native &&
+    [...existing.keys()].some(
+      (name, _, keys) =>
+        !allowed.has(name) ||
+        keys.some(
+          (other) => name !== other && enchantmentsConflict(name, other),
+        ),
+    )
+  );
+  if (native && compatible.length) {
+    const label = element('label', null, 'native-enchantment-toggle');
+    label.append(
+      advanced,
+      element('span', 'Permitir encantamentos e combinações fora do padrão'),
+    );
+    const bulk = element('div', null, 'native-level-tools');
+    const bulkLevel = element('input');
+    bulkLevel.type = 'number';
+    bulkLevel.min = '1';
+    bulkLevel.max = '32767';
+    bulkLevel.step = '1';
+    bulkLevel.value = '10';
+    bulkLevel.setAttribute('aria-label', 'Nível para todos os selecionados');
+    const applyLevel = element('button', 'Aplicar aos selecionados');
+    applyLevel.type = 'button';
+    applyLevel.onclick = () => {
+      if (
+        !bulkLevel.reportValidity() ||
+        !Number.isInteger(bulkLevel.valueAsNumber)
+      )
+        return;
+      for (const control of controls.values()) {
+        if (!control.checkbox.checked) continue;
+        control.level.value = String(
+          Math.min(Number(control.level.max), bulkLevel.valueAsNumber),
+        );
+        control.update();
+      }
+    };
+    bulk.append(bulkLevel, applyLevel);
+    node.insertBefore(label, tools);
+    node.insertBefore(bulk, search);
+  }
   for (const type of types) {
     const key = type.id.replace(/^minecraft:/, '');
     const row = element('div', null, 'enchantment-choice');
@@ -1326,7 +1379,17 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     checkbox.checked = existing.has(key);
     const name = enchantNames[key] || key.replaceAll('_', ' ');
     const boosted = type.maxLevel > type.nativeMax;
-    label.append(checkbox, element('span', boosted ? name + ' · até X' : name));
+    label.append(
+      checkbox,
+      element(
+        'span',
+        native && boosted
+          ? name + ' · normal ' + type.nativeMax
+          : boosted
+            ? name + ' · até X'
+            : name,
+      ),
+    );
     const level = element('input');
     level.type = 'number';
     level.required = true;
@@ -1335,9 +1398,12 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     level.step = '1';
     level.setAttribute('aria-label', 'Nível de ' + name);
     const initialLevel = existing.get(key);
-    level.value = String(initialLevel || type.maxLevel);
+    level.value = String(
+      initialLevel ||
+        (native ? (type.nativeMax ?? type.maxLevel) : type.maxLevel),
+    );
     const update = () => {
-      if (checkbox.checked) {
+      if (checkbox.checked && !advanced.checked) {
         const removed = [];
         for (const [otherKey, control] of controls) {
           if (control.checkbox.checked && enchantmentsConflict(key, otherKey)) {
@@ -1370,7 +1436,8 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     list.append(row);
     update();
   }
-  const apply = (values) => {
+  const apply = (values, forceAdvanced = false) => {
+    if (native && forceAdvanced) advanced.checked = true;
     for (const control of controls.values()) {
       const value = values.find(
         (e) =>
@@ -1382,9 +1449,13 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     }
     selected.clear();
     for (const control of controls.values()) control.update();
+    filterRows();
   };
   preset.onclick = () => {
-    apply(recommendedEnchantments(types));
+    const candidates = compatible.map((type) =>
+      native ? { ...type, maxLevel: type.nativeMax ?? type.maxLevel } : type,
+    );
+    apply(recommendedEnchantments(candidates));
     notice.textContent =
       'Conjunto completo com os níveis máximos compatíveis. Ajuste o que quiser antes de aplicar.';
   };
@@ -1392,7 +1463,13 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     for (const [key, control] of controls)
       if (control.checkbox.checked) {
         control.level.value = String(
-          types.find((t) => t.id.replace(/^minecraft:/, '') === key).maxLevel,
+          native
+            ? types.find((t) => t.id.replace(/^minecraft:/, '') === key)
+                .nativeMax ||
+                types.find((t) => t.id.replace(/^minecraft:/, '') === key)
+                  .maxLevel
+            : types.find((t) => t.id.replace(/^minecraft:/, '') === key)
+                .maxLevel,
         );
         control.update();
       }
@@ -1401,18 +1478,35 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     apply([]);
     notice.textContent = 'Nenhum encantamento selecionado.';
   };
-  search.oninput = () => {
+  function filterRows() {
     const query = search.value
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
-    for (const control of controls.values())
-      control.row.hidden = !control.name
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .includes(query);
+    for (const [key, control] of controls)
+      control.row.hidden =
+        (!advanced.checked &&
+          native &&
+          !allowed.has(key) &&
+          !existing.has(key)) ||
+        !control.name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .includes(query);
+  }
+  search.oninput = filterRows;
+  advanced.onchange = () => {
+    if (!advanced.checked) {
+      for (const [key, control] of controls) {
+        if (!allowed.has(key) && !existing.has(key))
+          control.checkbox.checked = false;
+        control.update();
+      }
+    }
+    filterRows();
   };
+  filterRows();
   if (!types.length)
     list.append(
       element(
@@ -1427,15 +1521,18 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     list.append(
       element(
         'p',
-        types.some((type) => type.maxLevel > type.nativeMax)
-          ? 'VI a X são bônus de dano do ReloadMine. No jogo, o item exibe o nível V e o bônus na descrição.'
-          : 'Um toque seleciona o nível máximo compatível.',
+        native
+          ? 'Níveis nativos de 1 a 32767. Efeitos extremos dependem do próprio jogo e podem afetar o desempenho.'
+          : types.some((type) => type.maxLevel > type.nativeMax)
+            ? 'VI a X são bônus de dano do ReloadMine. No jogo, o item exibe o nível V e o bônus na descrição.'
+            : 'Um toque seleciona o nível máximo compatível.',
         'muted',
       ),
     );
   return {
     node,
     values: () => [...selected].map(([id, level]) => ({ id, level })),
+    advanced: () => advanced.checked,
     setValues: apply,
   };
 }
@@ -1465,6 +1562,15 @@ function openEditEnchantments(player, item) {
   const editor = enchantmentEditor(item.id, item.enchantments || [], (count) =>
     preview.classList.toggle('enchanted-preview', count > 0),
   );
+  if (current.capabilities?.includes('nativeEnchantments')) {
+    editor.node.append(
+      element(
+        'p',
+        'Edições avançadas preservam nome, descrição e durabilidade no mesmo slot. Acabamentos, cores e outros detalhes internos podem ser alterados.',
+        'enchantment-notice muted',
+      ),
+    );
+  }
   editor.node.open = true;
   const form = element('form', null, 'edit-enchantments-form');
   const save = element('button', 'Salvar encantamentos', 'primary');
@@ -1511,7 +1617,12 @@ function openEditEnchantments(player, item) {
         ') de ' +
         itemName(item) +
         ' para',
-      { slot: item.slot, signature: item.signature, enchantments },
+      {
+        slot: item.slot,
+        signature: item.signature,
+        enchantments,
+        advanced: editor.advanced(),
+      },
       enchantments.length === 0,
     );
     if (success) dialog.close();
@@ -1603,7 +1714,7 @@ function openGive(player) {
     idInput.value = previous.itemId;
     selectItem(previous.itemId);
     quantity.value = String(previous.quantity);
-    editor.setValues(previous.enchantments);
+    editor.setValues(previous.enchantments, previous.advanced);
     draw();
   };
   let chosenId = '',
@@ -1733,6 +1844,7 @@ function openGive(player) {
       itemId: chosenId,
       quantity: Number(quantity.value),
       enchantments,
+      advanced: editor.advanced(),
     };
     const delivered = await runAction(
       target,
