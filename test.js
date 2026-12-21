@@ -233,6 +233,15 @@ test('O cenário começa animado sem áudio ou botão de pausa', () => {
   }
 });
 
+test('A logo e os elementos acompanham a rolagem', () => {
+  const css = require('node:fs').readFileSync(__dirname + '/public/site.css', 'utf8');
+  assert.match(css, /animation-timeline:\s*view\(block\)/);
+  assert.match(css, /\.emblem img\s*\{[^}]*logo-scroll-glow/s);
+  assert.match(css, /\.report > #players\s*\{[^}]*animation-range:\s*entry/s);
+  assert.match(css, /\.guide > ol > li,/);
+  assert.match(css, /@keyframes scroll-reveal/);
+});
+
 test('As áreas do painel são únicas e somente a lista de jogadores começa visível', () => {
   const html = require('node:fs').readFileSync(__dirname + '/public/admin.html', 'utf8');
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);

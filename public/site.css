@@ -1324,3 +1324,67 @@ footer a {
     translate: 0 -3px;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .emblem img {
+      animation: logo-scroll-glow linear both;
+      animation-timeline: view(block);
+      animation-range: cover 0% cover 70%;
+    }
+    .report > .caption,
+    .report > h2,
+    .report > .sync,
+    .report > h3,
+    .report > #players,
+    .report > .stats,
+    .report > #latencia,
+    .report > .next,
+    .guide > h2,
+    .guide > #tabs,
+    .guide > ol > li,
+    .guide > .fields,
+    .guide > .launch {
+      animation: scroll-reveal linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 68%;
+    }
+    .report > #players {
+      animation-range: entry 0% entry 72%;
+    }
+    .report > .stats {
+      animation-range: entry 0% entry 75%;
+    }
+    .guide > ol > li:nth-child(2) {
+      animation-range: entry 0% entry 74%;
+    }
+    .guide > ol > li:nth-child(3) {
+      animation-range: entry 0% entry 80%;
+    }
+    @keyframes scroll-reveal {
+      from {
+        opacity: 0.08;
+        translate: 0 38px;
+        filter: blur(3px);
+      }
+      to {
+        opacity: 1;
+        translate: 0 0;
+        filter: blur(0);
+      }
+    }
+    @keyframes logo-scroll-glow {
+      0% {
+        filter: brightness(0.82) drop-shadow(0 0 0 #ffe08700);
+        scale: 0.93;
+      }
+      42% {
+        filter: brightness(1.17) drop-shadow(0 0 19px #ffe087d1);
+        scale: 1.045;
+      }
+      100% {
+        filter: brightness(1) drop-shadow(0 7px 14px #31e8ef65);
+        scale: 1;
+      }
+    }
+  }
+}
