@@ -38,9 +38,61 @@ const environment = altareEnvironment
     ? 'MCFreeHost · Cópia de validação'
     : 'ReloadMine · Mundo principal';
 $('accessWorld').textContent = environment;
+const mobile = matchMedia('(max-width: 820px)');
+const titles = {
+  rosterView: 'Moderação',
+  chatPanel: 'Chat',
+  history: 'Histórico',
+  protectionPanel: 'Proteção',
+};
+function showPassword(show) {
+  $('password').type = show ? 'text' : 'password';
+  $('seePassword').setAttribute('aria-pressed', String(show));
+  $('seePassword').setAttribute(
+    'aria-label',
+    show ? 'Ocultar senha' : 'Mostrar senha',
+  );
+}
+$('seePassword').onclick = () =>
+  showPassword($('password').type === 'password');
+
+const symbols = {
+  online: 'M2 12h5l3-8 4 16 3-8h5',
+  all: 'M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M17 4a3 3 0 0 1 0 6m1 4q4 1 4 6',
+  blocked: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12',
+  muted: 'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
+  heart: 'M12 21 3.5 13C-2 7 6 0 12 6c6-6 14 1 8.5 7Z',
+  level: 'm12 3 10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
+  star: 'm12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',
+  next: 'm9 6 6 6-6 6',
+  message:
+    'M21 13a5 5 0 0 1-5 5H9l-6 3V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5ZM8 9h8m-8 4h4',
+  bag: 'M5 9a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v12H5ZM8 21v-7h8v7M10 8h4',
+  shield: 'm12 2 9 4v5q0 7-9 11-9-4-9-11V6ZM8 12l3 3 5-6',
+};
+function symbol(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', symbols[name]);
+  svg.append(path);
+  return svg;
+}
+function returnToPlayers() {
+  $('dashboard').classList.remove('inspecting');
+  if (mobile.matches) {
+    const row = $('players').querySelector('.selected');
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+  }
+}
+$('playersBack').onclick = returnToPlayers;
 const views = [...document.querySelectorAll('[data-view]')];
 function showView(id) {
   $('dashboard').dataset.area = id;
+  $('areaTitle').textContent = titles[id];
+  if (id !== 'rosterView') $('dashboard').classList.remove('inspecting');
   for (const button of views) {
     const active = button.dataset.view === id;
     button.setAttribute('aria-pressed', String(active));
@@ -52,15 +104,24 @@ function showView(id) {
     $('chatFeed').scrollTop = $('chatFeed').scrollHeight;
   }
   if (id === 'history' && current) drawHistory();
-  if (current && $(id).getBoundingClientRect().top < 0)
-    $(id).scrollIntoView({ block: 'start' });
+  if (current) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 for (const button of views) {
   button.setAttribute('aria-controls', button.dataset.view);
-  button.onclick = () => showView(button.dataset.view);
+  button.onclick = () => {
+    if (
+      mobile.matches &&
+      button.dataset.view === 'rosterView' &&
+      $('dashboard').classList.contains('inspecting')
+    )
+      returnToPlayers();
+    else showView(button.dataset.view);
+  };
 }
 for (const button of document.querySelectorAll('[data-filter]')) {
+  button.prepend(symbol(button.dataset.filter));
   button.onclick = () => {
+    $('dashboard').classList.remove('inspecting');
     $('search').value = '';
     $('filter').value = button.dataset.filter;
     showView('rosterView');
@@ -292,6 +353,9 @@ function signOut() {
     dialog.close();
   $('chatRecipient').replaceChildren(new Option('Todos os jogadores', '*'));
   $('protectionPanel').replaceChildren();
+  showPassword(false);
+  $('sections').hidden = true;
+  $('dashboard').classList.remove('inspecting');
   $('login').hidden = false;
   $('dashboard').hidden = $('logout').hidden = true;
   $('password').value = '';
@@ -339,6 +403,7 @@ async function refresh() {
     if (revision !== sessionRevision) return;
     current = { ...current, ...update };
     $('login').hidden = true;
+    $('sections').hidden = false;
     $('dashboard').hidden = $('logout').hidden = false;
     $('worldMode').textContent =
       !altareEnvironment && !testEnvironment && current.mode === 'lab'
@@ -386,6 +451,11 @@ for (const button of $('eventTabs').querySelectorAll('button'))
 function drawPlayers() {
   const q = $('search').value.trim().toLowerCase(),
     filter = $('filter').value;
+  for (const button of document.querySelectorAll('[data-filter]'))
+    button.setAttribute(
+      'aria-pressed',
+      String(button.dataset.filter === filter),
+    );
   const people = current.players
     .filter(
       (p) =>
@@ -409,6 +479,7 @@ function drawPlayers() {
   ]);
   if (listKey !== rosterKey) roster.replaceChildren();
   if (!p) {
+    $('dashboard').classList.remove('inspecting');
     if (listKey === rosterKey) return;
     rosterKey = listKey;
     $('profile').replaceChildren(
@@ -427,6 +498,7 @@ function drawPlayers() {
     return;
   }
   if (selected !== p.id) {
+    $('dashboard').classList.remove('inspecting');
     selectedSlot = null;
     selectedSignature = null;
   }
@@ -455,7 +527,7 @@ function drawPlayers() {
           'player-state',
         ),
       );
-      btn.append(avatar(player), info);
+      btn.append(avatar(player), info, symbol('next'));
       btn.setAttribute('aria-pressed', String(player.id === selected));
       btn.onclick = () => {
         if (selected !== player.id) {
@@ -465,8 +537,11 @@ function drawPlayers() {
         selected = player.id;
         drawPlayers();
         animateChange($('profile'));
-        if (matchMedia('(max-width:820px)').matches)
-          $('profile').scrollIntoView({ block: 'start' });
+        if (mobile.matches) {
+          $('dashboard').classList.add('inspecting');
+          $('playersBack').focus({ preventScroll: true });
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
       };
       roster.append(btn);
     }
@@ -552,8 +627,8 @@ function slot(item, key, name, player) {
     if (detail) {
       animateChange(detail);
       if (
-        typeof key !== 'number' ||
-        detail.getBoundingClientRect().top > innerHeight - 80
+        detail.getBoundingClientRect().bottom > innerHeight - 80 ||
+        detail.getBoundingClientRect().top < 0
       )
         detail.scrollIntoView({ block: 'nearest' });
     }
@@ -562,6 +637,10 @@ function slot(item, key, name, player) {
 }
 function drawProfile(p) {
   const profile = $('profile');
+  const expanded =
+    profile.dataset.player === p.id &&
+    profile.querySelector('.management')?.open;
+  profile.dataset.player = p.id;
   profile.replaceChildren();
   const head = element('div', null, 'profile-header');
   const identity = element('div');
@@ -571,7 +650,7 @@ function drawProfile(p) {
     element(
       'span',
       p.role === 'operator'
-        ? 'Operador (moderação)'
+        ? 'Operador'
         : p.role === 'member'
           ? 'Membro'
           : 'Cargo desconhecido',
@@ -582,7 +661,6 @@ function drawProfile(p) {
   if (p.muted) chips.append(element('span', 'Silenciado', 'chip'));
   identity.append(chips);
   head.append(
-    avatar(p),
     identity,
     element(
       'span',
@@ -592,9 +670,10 @@ function drawProfile(p) {
   );
   const hero = element('div', null, 'profile-hero');
   const summary = element('div', null, 'profile-summary');
-  const jump = element('button', 'Inventário ↓', 'jump');
+  const jump = element('button', 'Inventário', 'jump');
+  jump.prepend(symbol('bag'));
   jump.onclick = () => heading.scrollIntoView({ block: 'start' });
-  head.append(jump);
+
   summary.append(head);
   const skinTools = element('div', null, 'skin-tools');
   skinTools.append(
@@ -644,14 +723,21 @@ function drawProfile(p) {
   uploadLabel.append(upload);
   skinTools.append(uploadLabel);
 
-  const info = element('div', null, 'profile-data');
-  info.append(
+  const vitals = element('div', null, 'vitals');
+  vitals.append(
     dataRow('Vida', p.hp),
     dataRow('Nível', p.level),
     dataRow(
       'XP total',
       Number.isFinite(p.xp) ? p.xp.toLocaleString('pt-BR') : '—',
     ),
+  );
+  ['heart', 'level', 'star'].forEach((name, i) =>
+    vitals.children[i].prepend(symbol(name)),
+  );
+  summary.append(vitals);
+  const info = element('div', null, 'profile-data');
+  info.append(
     dataRow(
       'Dimensão',
       { overworld: 'Mundo normal', nether: 'Nether', the_end: 'The End' }[
@@ -671,10 +757,10 @@ function drawProfile(p) {
     dataRow('Última entrada', time(p.lastJoinAt)),
     dataRow('Última saída', time(p.lastLeaveAt)),
   );
-  summary.append(info);
+
   const reading = element('p', 'Última leitura · ' + time(p.seen), 'muted');
   reading.id = 'profileReadAt';
-  summary.append(reading);
+
   const experience = element('div', null, 'experience-summary');
   if (Number.isFinite(p.xpProgress?.earned) && p.xpProgress.needed > 0) {
     const progress = element('progress', null, 'experience-progress');
@@ -733,7 +819,9 @@ function drawProfile(p) {
     element('h3', 'Inventário'),
     element(
       'span',
-      p.online ? 'Leitura em tempo real' : 'Última leitura salva',
+      current.live && p.online
+        ? 'Leitura em tempo real'
+        : 'Última leitura salva',
       'muted',
     ),
   );
@@ -748,11 +836,21 @@ function drawProfile(p) {
     drawChat();
     $('chatMessage').focus();
   };
-  controls.prepend(dm);
-  summary.append(controls, skinTools);
-  hero.append(playerFigure(p), summary);
-  profile.append(hero, heading);
-  const compare = element('button', 'Comparar leituras', 'compare-button');
+  dm.prepend(symbol('message'));
+  const quick = element('div', null, 'quick');
+  quick.append(dm, jump);
+  summary.append(quick);
+  const manage = element('details', null, 'management');
+  manage.open = Boolean(expanded);
+  const toggle = element('summary', 'Dados e moderação');
+  toggle.prepend(symbol('shield'));
+  toggle.append(symbol('next'));
+  manage.append(toggle, info, controls, skinTools, reading);
+  const figure = playerFigure(p);
+  skinTools.prepend(figure.querySelector('.character-model'));
+  hero.append(summary, figure);
+  profile.append(hero, manage, heading);
+  const compare = element('button', 'Comparar', 'compare-button');
   compare.disabled = !p.previousInventory || !Array.isArray(p.items);
   compare.title = compare.disabled
     ? 'A comparação fica disponível depois da primeira mudança registrada.'
@@ -1981,13 +2079,18 @@ function drawChat() {
     $('unread').hidden = unread === 0;
   }
   latestChat = entries.at(-1)?.at || 0;
-  const key = JSON.stringify(entries);
+  const key = JSON.stringify([
+    entries,
+    current.players.map((p) => [p.name, p.skin?.at]),
+  ]);
   if (key !== chatKey) {
     chatKey = key;
     const fragment = document.createDocumentFragment();
+    const senders = new Map(current.players.map((p) => [p.name, p]));
     for (const e of entries) {
       const row = element('div', null, 'chat-entry');
       row.append(
+        avatar(senders.get(e.name) || { name: e.name }),
         element('strong', e.name),
         element('time', time(e.at)),
         element('p', e.text),

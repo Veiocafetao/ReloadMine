@@ -2,9 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#091e22" />
+    <meta name="theme-color" content="#0c1624" />
     <link rel="apple-touch-icon" href="/reload-180.png" />
     <title>ReloadMine • Administração</title>
     <link rel="icon" href="/reload-64.png" />
@@ -17,60 +17,10 @@
   <body>
     <header>
       <nav>
-        <a class="brand" href="/"
-          ><img src="/reload-180.png" width="42" height="42" alt="" />Reload<span>Mine</span></a
-        >
-        <span class="nav-label">Administração</span>
-        <a class="back" href="/">Ver site ↗</a>
-        <button id="logout" hidden>Sair</button>
-      </nav>
-    </header>
-    <main>
-      <section id="login" class="login">
-        <div class="access">
-          <img src="/crest.webp" width="200" height="100" alt="Reload Minecraft" />
-          <p id="accessWorld">Mundo principal</p>
-          <h1>Painel de moderação</h1>
-          <p>Entre com sua conta administrativa.</p>
-          <form id="loginForm">
-            <label
-              >Usuário<input
-                id="username"
-                name="username"
-                autocomplete="username"
-                maxlength="40"
-                required /></label
-            ><label
-              >Senha<input
-                type="password"
-                id="password"
-                name="password"
-                autocomplete="current-password"
-                maxlength="128"
-                required /></label
-            ><button class="primary" type="submit">Acessar painel</button>
-          </form>
-        </div>
-      </section>
-      <div id="notice" class="message" hidden>
-        <span id="message" role="status"></span
-        ><button id="dismiss" aria-label="Fechar aviso">×</button>
-      </div>
-      <section id="dashboard" data-area="rosterView" hidden>
-        <div class="banner">
-          <div class="title">
-            <p id="worldMode" class="world-label">ReloadMine</p>
-            <h1>Moderação</h1>
-            <span id="connection" class="status">Aguardando monitor</span>
-          </div>
-          <div class="overview" aria-label="Filtrar jogadores">
-            <button data-filter="online"><strong id="total">—</strong>Online</button>
-            <button data-filter="all"><strong id="known">—</strong>Registrados</button>
-            <button data-filter="blocked"><strong id="banned">—</strong>Bloqueados</button>
-            <button data-filter="muted"><strong id="muted">—</strong>Silenciados</button>
-          </div>
-        </div>
-        <div class="sections" role="group" aria-label="Áreas de moderação">
+        <a class="brand" href="/" aria-label="ReloadMine"
+          ><img src="/crest.webp" width="120" height="60" alt="Reload Minecraft"
+        /></a>
+        <div id="sections" class="sections" hidden role="group" aria-label="Áreas de moderação">
           <button data-view="rosterView" aria-pressed="true">
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="8" r="3.6" />
@@ -95,6 +45,74 @@
             >Proteção
           </button>
         </div>
+        <a class="back" href="/">Ver site <span aria-hidden="true">↗</span></a>
+        <button id="logout" hidden>Sair</button>
+      </nav>
+    </header>
+    <main>
+      <section id="login" class="login">
+        <div class="access">
+          <img src="/crest.webp" width="276" height="138" alt="Reload Minecraft" />
+          <p id="accessWorld">Mundo principal</p>
+          <h1>Painel de moderação</h1>
+
+          <form id="loginForm">
+            <label
+              >Usuário<input
+                id="username"
+                name="username"
+                autocomplete="username"
+                maxlength="40"
+                required
+            /></label>
+            <div class="password-field">
+              <label for="password">Senha</label
+              ><input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                maxlength="128"
+                required
+              /><button
+                type="button"
+                id="seePassword"
+                aria-label="Mostrar senha"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path class="slash" d="M3 3l18 18" />
+                </svg>
+              </button>
+            </div>
+            <button class="primary" type="submit">Acessar painel</button>
+          </form>
+        </div>
+      </section>
+      <div id="notice" class="message" hidden>
+        <span id="message" role="status"></span
+        ><button id="dismiss" aria-label="Fechar aviso">×</button>
+      </div>
+      <section id="dashboard" data-area="rosterView" hidden>
+        <div class="banner">
+          <div class="title">
+            <p id="worldMode" class="world-label">ReloadMine</p>
+            <h1 id="areaTitle">Moderação</h1>
+            <span id="connection" class="status">Aguardando monitor</span>
+          </div>
+          <div class="overview" aria-label="Filtrar jogadores">
+            <button data-filter="online"><strong id="total">—</strong><span>Online</span></button>
+            <button data-filter="all"><strong id="known">—</strong><span>Registrados</span></button>
+            <button data-filter="blocked">
+              <strong id="banned">—</strong><span>Bloqueados</span>
+            </button>
+            <button data-filter="muted">
+              <strong id="muted">—</strong><span>Silenciados</span>
+            </button>
+          </div>
+        </div>
         <section
           hidden
           id="protectionPanel"
@@ -107,12 +125,13 @@
               <h2>Jogadores</h2>
               <span class="muted" id="matched"></span>
             </div>
-            <input
-              id="search"
-              type="search"
-              placeholder="Buscar gamertag"
-              aria-label="Buscar gamertag"
-            /><select id="filter" aria-label="Filtrar jogadores">
+            <div class="roster-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" />
+                <path d="m15 15 6 6" /></svg
+              ><input id="search" type="search" placeholder="Buscar" aria-label="Buscar gamertag" />
+            </div>
+            <select id="filter" aria-label="Filtrar jogadores">
               <option value="all">Todos</option>
               <option value="online">Online</option>
               <option value="blocked">Bloqueados</option>
@@ -121,17 +140,17 @@
             </select>
             <div id="players"></div>
           </section>
-          <section class="panel profile">
+          <section class="profile">
+            <button id="playersBack" type="button">← Jogadores</button>
             <div id="profile"><p class="muted">Selecione um jogador.</p></div>
           </section>
         </div>
 
         <section class="panel chat-panel" id="chatPanel" hidden>
           <div class="section-heading">
-            <h2>Chat do servidor</h2>
+            <h2>Mensagens públicas</h2>
             <span class="live-mark">● Ao vivo</span>
           </div>
-          <p class="muted">Mensagens públicas e comunicação da equipe.</p>
           <div id="chatFeed" aria-live="off" class="chat-feed"></div>
           <form id="chatForm" class="chat-form">
             <label for="chatRecipient">Enviar para</label>
@@ -153,7 +172,7 @@
         </section>
         <section class="panel timeline" id="history" hidden>
           <div class="timeline-head">
-            <h2>Histórico do mundo</h2>
+            <h2>Eventos do mundo</h2>
             <span class="muted">Últimos 7 dias</span>
           </div>
           <div class="timeline-filters">
