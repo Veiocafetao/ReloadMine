@@ -132,26 +132,31 @@ function render(data) {
   text('web', Number.isFinite(data.webMs) ? data.webMs + ' ms' : '—');
   text('playersN', n == null ? '' : String(n));
   const players = el('players');
-  players.replaceChildren();
   if (names.length) {
+    if (
+      players.children.length === names.length &&
+      names.every((name, i) => players.children[i].textContent === name)
+    )
+      return;
+    players.replaceChildren();
     for (const name of names) {
       const chip = document.createElement('span');
       chip.textContent = name;
       players.append(chip);
     }
-  } else
-    text(
-      'players',
-      {
-        offline: 'Servidor desligado.',
-        starting: 'O mundo está carregando.',
-        unknown: 'Não foi possível consultar a lista agora.',
-        online:
-          n === 0
-            ? 'Ninguém jogando agora. Que tal entrar?'
-            : 'O servidor confirmou a contagem. Nomes indisponíveis.',
-      }[state],
-    );
+  } else {
+    if (players.children.length) players.replaceChildren();
+    const emptyMessage = {
+      offline: 'Servidor desligado.',
+      starting: 'O mundo está carregando.',
+      unknown: 'Não foi possível consultar a lista agora.',
+      online:
+        n === 0
+          ? 'Ninguém jogando agora. Que tal entrar?'
+          : 'O servidor confirmou a contagem. Nomes indisponíveis.',
+    }[state];
+    if (players.textContent !== emptyMessage) text('players', emptyMessage);
+  }
 }
 async function refresh() {
   if (el('refresh').disabled) return;

@@ -459,8 +459,11 @@ function makeWildlife(canvas) {
         const x =
           w * ((m ? 0.53 : 0.69) + (gentle ? 0.035 : m ? 0.32 : 0.18) * sin(phase) + 0.038 * i) -
           Math.min(w * 0.24, Math.max(0, (h - floor) * 0.4));
-        const y =
-          h * ((m ? 0.155 : 0.54) + sin(t * 1.3 + i * 4) * 0.041 + i * 0.047) + delta * 0.42;
+        // On phones the schools swim just above the text as it scrolls into view.
+        const wave = sin(t * 1.3 + i * 4);
+        const y = m
+          ? frames[1].contentTop - 60 + i * 9 + wave * 8
+          : h * (0.54 + wave * 0.041 + i * 0.047) + delta * 0.42;
         fish(x, y, (m ? 3.1 : 6.5) - i * 0.42, t + i, cos(phase) < 0 ? -1 : 1);
       }
       c.restore();
@@ -485,7 +488,8 @@ function makeWildlife(canvas) {
         );
       }
       const gx = (m ? 0.28 : 0.184) * w + px * 14;
-      const gy = h * (m ? 0.155 : 0.484) + sin(2 * t) * 9 + Math.max(0, floor) * 0.71;
+      const gemBase = m ? frames[2].contentTop - 46 : h * 0.484 + Math.max(0, floor) * 0.71;
+      const gy = gemBase + sin(2 * t) * 9;
       for (let i = 0; i < 11; i++) {
         const a = i * 2.4 + t * 1.56;
         const r = size * (0.048 + 0.023 * hash(i));

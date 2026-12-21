@@ -19,6 +19,7 @@
     <meta property="og:locale" content="pt_BR" />
     <link rel="icon" type="image/png" sizes="64x64" href="/reload-64.png" />
     <link rel="apple-touch-icon" href="/reload-180.png" />
+    <link rel="preload" href="/crest.webp" as="image" fetchpriority="high" />
     <link rel="preload" href="/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/site.css" />
@@ -38,9 +39,12 @@
     </svg>
     <header>
       <nav aria-label="Principal">
-        <a class="brand" href="#inicio"
-          ><img width="48" height="48" src="/reload-180.png" alt="" />ReloadMine</a
-        >
+        <a class="brand" href="#inicio">
+          <span class="brand-name"
+            ><img width="48" height="48" src="/reload-180.png" alt="" />ReloadMine</span
+          >
+          <img class="brand-crest" src="/crest.webp" alt="" width="116" height="58" />
+        </a>
         <div id="links">
           <a href="#inicio" aria-current="location">Início</a><a href="#servidor">O mundo</a
           ><a href="#guia">Como entrar</a>
@@ -72,17 +76,40 @@
       <section class="chapter hero" aria-label="ReloadMine">
         <div class="start">
           <h1>
-            <span class="emblem"
-              ><img
-                src="/crest.webp"
-                alt="Reload Minecraft"
-                fetchpriority="high"
-                width="1774"
-                height="887"
-            /></span>
+            <span class="emblem">
+              <span class="crest-face">
+                <img
+                  src="/crest.webp"
+                  alt="Reload Minecraft"
+                  fetchpriority="high"
+                  width="1774"
+                  height="887"
+                />
+                <svg class="crest-light" viewBox="0 0 520 260" aria-hidden="true">
+                  <path
+                    class="gold"
+                    pathLength="100"
+                    d="M58 92 Q108 38 186 69 M333 103 Q407 50 479 66 M502 184 Q500 220 417 228"
+                  />
+                  <path
+                    class="violet"
+                    pathLength="100"
+                    d="M68 124 Q11 143 9 173 Q9 190 56 189 M398 200 Q512 180 512 151 Q515 139 496 119 M477 106 Q527 65 424 66"
+                  />
+                  <path
+                    class="edge"
+                    pathLength="100"
+                    d="M34 236 L80 111 L44 100 Q143 60 164 110 Q161 130 112 148 L192 201 M203 188 L239 100 L263 87 L240 157 L278 149 M325 199 L375 101 L390 100 L419 180"
+                  />
+                </svg>
+                <span class="crown-flare" aria-hidden="true"></span>
+              </span>
+            </span>
           </h1>
           <div class="hero-copy">
-            <p class="tagline">Jogue, conquiste e faça amigos.</p>
+            <p class="tagline">
+              <span>Jogue,</span> <span>conquiste</span> <span>e faça amigos.</span>
+            </p>
             <a class="live" href="#servidor" title="Ver jogadores e conexão"
               ><strong id="state" role="status">Consultando</strong
               ><span><b id="count">—</b> <span id="cap">/ 30</span> jogadores</span
