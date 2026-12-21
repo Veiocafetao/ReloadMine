@@ -253,6 +253,54 @@ test("Painel de validação isola sessão, credencial, jogadores e comandos da p
     })
   ).json();
   assert.deepEqual(productionResult.commands, []);
+  const sync = async (body) =>
+    (
+      await post("/api/mod-agent/test/sync", body, {
+        Authorization: "Bearer " + "t".repeat(43),
+      })
+    ).json();
+  const outstanding = await sync(data);
+  const upgraded = structuredClone(data);
+  upgraded.capabilities.push("upgrade");
+  upgraded.players[0].items[0].id = "diamond_sword";
+  upgraded.cleanup = { revision: "cycle1", phase: "waiting" };
+  upgraded.results = [claimCommand, ...outstanding.commands].map(({ id }) => ({
+    id,
+    ok: true,
+  }));
+  await sync(upgraded);
+  async function send(id, action, payload) {
+    const response = await post(
+      "/api/admin-test/action",
+      { id, action, payload },
+      { Cookie: cookie },
+    );
+    return response.status;
+  }
+  assert.equal(await send("*", "cleanupNow", { revision: "stale" }), 409);
+  assert.equal(
+    await send("*", "cleanupConfig", {
+      revision: "cycle1",
+      enabled: true,
+      minutes: 0,
+    }),
+    400,
+  );
+  assert.equal(await send("*", "cleanupNow", { revision: "cycle1" }), 202);
+  assert.equal(
+    await send("1", "upgrade", { slot: 7, signature: "c".repeat(16) }),
+    409,
+  );
+  assert.equal(
+    await send("1", "upgrade", { slot: 7, signature: "a".repeat(16) }),
+    202,
+  );
+  const batch = await sync(upgraded);
+  assert.deepEqual(
+    batch.commands.map((c) => c.action),
+    ["cleanupNow", "upgrade"],
+  );
+  assert.equal(batch.commands[1].payload.slot, 7);
 });
 
 test("Login, sessão exclusiva, origem, sincronização privada e confirmação de ação", async (t) => {

@@ -12,6 +12,9 @@ const allowed = new Set([
   "remove",
   "enchant",
   "repair",
+  "upgrade",
+  "cleanupConfig",
+  "cleanupNow",
   "xp",
   "give",
   "setSkin",
@@ -311,6 +314,7 @@ function createAdminService(env = process.env) {
       itemOptions,
       enchantmentTypes,
       mode: data.mode === "lab" ? "lab" : "production",
+      cleanup: typeof data.cleanup?.revision === "string" ? data.cleanup : null,
       capabilities: Array.isArray(data.capabilities)
         ? data.capabilities.filter((a) => allowed.has(a))
         : [],
@@ -380,6 +384,8 @@ function createAdminService(env = process.env) {
     }
     const p = [
       "broadcast",
+      "cleanupConfig",
+      "cleanupNow",
       "claimCreate",
       "claimUpdate",
       "claimDelete",
@@ -399,6 +405,7 @@ function createAdminService(env = process.env) {
         "remove",
         "enchant",
         "repair",
+        "upgrade",
         "xp",
         "give",
         "privateMessage",
@@ -407,6 +414,30 @@ function createAdminService(env = process.env) {
     )
       return reply(res, 400, { error: "Jogador ou ação inválida" });
     let payload;
+    if (data.action === "cleanupConfig" || data.action === "cleanupNow") {
+      const { revision, enabled, minutes } = data.payload || {};
+      if (
+        !current.cleanup ||
+        current.cleanup.phase !== "waiting" ||
+        current.cleanup.revision !== revision
+      )
+        return reply(res, 409, {
+          error: "O ciclo de limpeza mudou. Confira o painel.",
+        });
+      payload = { revision };
+      if (data.action === "cleanupConfig") {
+        if (
+          typeof enabled !== "boolean" ||
+          !Number.isInteger(minutes) ||
+          minutes < 1 ||
+          minutes > 120
+        )
+          return reply(res, 400, {
+            error: "Informe um intervalo de 1 a 120 minutos.",
+          });
+        payload = { revision, enabled, minutes };
+      }
+    }
     if (
       ["claimCreate", "claimUpdate", "claimDelete", "securityConfig"].includes(
         data.action,
@@ -491,13 +522,21 @@ function createAdminService(env = process.env) {
         };
       }
     }
-    if (data.action === "repair") {
+    if (data.action === "repair" || data.action === "upgrade") {
       const { slot, signature } = data.payload || {};
       const item = p.items?.find((item) => item.slot === slot);
-      if (!current.capabilities?.includes("repair"))
+      if (!current.capabilities?.includes(data.action))
         return reply(res, 409, {
-          error:
-            "O monitor deste servidor ainda precisa ser atualizado para reparar itens.",
+          error: "O monitor deste servidor ainda precisa ser atualizado.",
+        });
+      if (
+        data.action === "upgrade" &&
+        !/^(?:minecraft:)?diamond_(sword|axe|pickaxe|shovel|hoe|helmet|chestplate|leggings|boots|spear)$/.test(
+          item?.id,
+        )
+      )
+        return reply(res, 400, {
+          error: "Selecione um equipamento de diamante.",
         });
       if (
         !item?.durability ||

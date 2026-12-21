@@ -915,6 +915,49 @@ nav {
 .detail .hint {
   margin-top: 9px;
 }
+.detail .upgrade {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: #e5d5ff;
+  background: #33294a;
+  border-color: #8364af;
+}
+.upgrade .item-sprite {
+  width: 26px;
+  height: 26px;
+}
+#cleanupPanel {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+}
+#cleanupPhase {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+#cleanupForm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 15px 0;
+}
+#cleanupForm label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+#cleanupMinutes {
+  width: 85px;
+}
+#cleanupEnabled {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--gold);
+}
 #chatPanel,
 #history,
 #protectionPanel {

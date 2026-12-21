@@ -352,7 +352,9 @@ function signOut() {
   for (const dialog of document.querySelectorAll('dialog[open]'))
     dialog.close();
   $('chatRecipient').replaceChildren(new Option('Todos os jogadores', '*'));
-  $('protectionPanel').replaceChildren();
+  $('protectionBody').replaceChildren();
+  $('cleanupPanel').hidden = true;
+  delete $('cleanupForm').dataset.revision;
   showPassword(false);
   $('sections').hidden = true;
   $('dashboard').classList.remove('inspecting');
@@ -426,6 +428,7 @@ async function refresh() {
     drawPlayers();
     if (!$('history').hidden) drawHistory();
     drawChat();
+    drawCleanup();
     drawProtection();
   } catch (error) {
     if (revision !== sessionRevision) return;
@@ -565,6 +568,7 @@ function drawPlayers() {
     p.lastJoinAt,
     p.lastLeaveAt,
     current.live,
+    current.capabilities,
     actionInProgress,
     selectedSlot,
     selectedSignature,
@@ -975,6 +979,30 @@ function drawProfile(p) {
       );
     edit.onclick = () => openEditEnchantments(p, item);
     detail.append(edit);
+    const material = id.match(
+      /^minecraft:diamond_(sword|pickaxe|axe|shovel|hoe|boots|leggings|helmet|chestplate|spear)$/,
+    );
+    if (material && current.capabilities?.includes('upgrade')) {
+      const upgrade = element('button', 'Upgrade para netherita', 'upgrade');
+      upgrade.prepend(icon({ id: 'netherite_' + material[1] }));
+      upgrade.disabled = remove.disabled;
+      const armor = ['boots', 'leggings', 'helmet', 'chestplate'].includes(
+        material[1],
+      );
+      upgrade.onclick = () =>
+        runAction(
+          p,
+          'upgrade',
+          (armor
+            ? 'O acabamento decorativo da armadura pode ser perdido. '
+            : '') +
+            'Converter ' +
+            itemName(item) +
+            ' em netherita no mesmo slot de',
+          { slot: item.slot, signature: item.signature },
+        );
+      detail.append(upgrade);
+    }
     if (item.durability) {
       const repair = element(
         'button',
@@ -1297,9 +1325,11 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     checkbox.type = 'checkbox';
     checkbox.checked = existing.has(key);
     const name = enchantNames[key] || key.replaceAll('_', ' ');
-    label.append(checkbox, element('span', name));
+    const boosted = type.maxLevel > type.nativeMax;
+    label.append(checkbox, element('span', boosted ? name + ' · até X' : name));
     const level = element('input');
     level.type = 'number';
+    level.required = true;
     level.min = '1';
     level.max = String(type.maxLevel);
     level.step = '1';
@@ -1334,7 +1364,7 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
         (selected.size ? ' · ' + selected.size + ' selecionado(s)' : '');
       onChange(selected.size);
     };
-    checkbox.onchange = level.onchange = update;
+    checkbox.onchange = level.oninput = update;
     controls.set(key, { checkbox, level, update, row, id: type.id, name });
     row.append(label, level);
     list.append(row);
@@ -1397,7 +1427,9 @@ function enchantmentEditor(itemId, initial = [], onChange = () => {}) {
     list.append(
       element(
         'p',
-        'Um clique seleciona o nível máximo. Níveis e combinações seguem as regras da API do Bedrock.',
+        types.some((type) => type.maxLevel > type.nativeMax)
+          ? 'VI a X são bônus de dano do ReloadMine. No jogo, o item exibe o nível V e o bônus na descrição.'
+          : 'Um toque seleciona o nível máximo compatível.',
         'muted',
       ),
     );
@@ -1760,7 +1792,12 @@ async function runAction(player, action, label, payload, confirmAction = true) {
       const result = await api('result/' + command.id);
       if (result.status === 'done') {
         if (!result.ok) throw Error(result.error || 'Ação recusada');
-        message(result.warning || 'Ação confirmada pelo servidor.');
+        message(
+          result.warning ||
+            (action === 'cleanupNow'
+              ? 'Limpeza iniciada. Confira o resultado em Proteção.'
+              : 'Ação confirmada pelo servidor.'),
+        );
         return true;
       }
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -1789,8 +1826,68 @@ function protectionPeople() {
     ).values(),
   ];
 }
+function drawCleanup() {
+  const state = current.cleanup;
+  $('cleanupPanel').hidden = !state;
+  if (!state) return;
+  const form = $('cleanupForm');
+  if (form.dataset.revision !== state.revision) {
+    form.dataset.revision = state.revision;
+    $('cleanupMinutes').value = state.intervalMs / 60000;
+    $('cleanupEnabled').checked = state.enabled;
+  }
+  const busy = !current.live || actionInProgress || state.phase !== 'waiting';
+  $('cleanupNow').disabled = busy;
+  form.querySelector('button').disabled = busy;
+  const remaining = Math.max(0, Math.ceil(state.remainingMs / 1000));
+  const countdown =
+    Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+  const labels = {
+    waiting: state.enabled
+      ? 'Próxima limpeza em ' + countdown
+      : 'Limpeza automática pausada',
+    warning: 'Aviso enviado · remoção em ' + remaining + ' s',
+    collecting: 'Verificando itens no chão…',
+    clearing: 'Removendo itens…',
+  };
+  $('cleanupPhase').textContent = current.live
+    ? labels[state.phase]
+    : 'Monitor desconectado';
+  const result = state.lastResult;
+  $('cleanupResult').textContent = result
+    ? 'Última execução · ' +
+      time(result.at) +
+      ' · ' +
+      (result.error
+        ? 'Interrompida'
+        : result.stacks +
+          ' pilha(s) removida(s)' +
+          (result.failed ? ' · ' + result.failed + ' falha(s)' : ''))
+    : '';
+}
+$('cleanupForm').onsubmit = (event) => {
+  event.preventDefault();
+  const enabled = $('cleanupEnabled').checked;
+  const minutes = $('cleanupMinutes').valueAsNumber;
+  runAction(
+    { id: '*', name: 'do mundo' },
+    'cleanupConfig',
+    enabled
+      ? 'Reiniciar o ciclo de ' + minutes + ' min da limpeza'
+      : 'Pausar a limpeza automática',
+    { revision: $('cleanupForm').dataset.revision, enabled, minutes },
+  );
+};
+$('cleanupNow').onclick = () =>
+  runAction(
+    { id: '*', name: 'do mundo' },
+    'cleanupNow',
+    'Avisar o chat e remover em 10 segundos os itens soltos, inclusive os valiosos, das áreas carregadas',
+    { revision: $('cleanupForm').dataset.revision },
+  );
+
 function drawProtection() {
-  const area = $('protectionPanel');
+  const area = $('protectionBody');
   const state = current.security;
   const key = JSON.stringify([state, current.live]);
   if (key === protectionKey) return;

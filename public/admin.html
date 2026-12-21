@@ -117,8 +117,35 @@
           hidden
           id="protectionPanel"
           class="panel world-protection"
-          aria-label="Proteção de casas e baús"
-        ></section>
+          aria-label="Limpeza e proteção do mundo"
+        >
+          <section id="cleanupPanel" hidden>
+            <div class="section-heading">
+              <h2>Limpeza do chão</h2>
+              <button id="cleanupNow" type="button" class="primary">Limpar agora</button>
+            </div>
+            <p id="cleanupPhase"></p>
+            <p class="muted" id="cleanupResult"></p>
+            <form id="cleanupForm">
+              <label><input id="cleanupEnabled" type="checkbox" /> Automática</label>
+              <label
+                >Intervalo em minutos<input
+                  id="cleanupMinutes"
+                  type="number"
+                  min="1"
+                  max="120"
+                  required
+                  step="1"
+              /></label>
+              <button>Salvar intervalo</button>
+            </form>
+            <p class="muted">
+              O chat avisa 10 segundos antes de remover os itens soltos nas áreas carregadas. Itens
+              jogados depois do aviso ficam para o próximo ciclo.
+            </p>
+          </section>
+          <div id="protectionBody"></div>
+        </section>
         <div class="layout" id="rosterView">
           <section class="panel roster">
             <div class="section-heading">
