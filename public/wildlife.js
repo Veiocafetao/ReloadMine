@@ -380,9 +380,8 @@ function makeWildlife(canvas) {
     c.setTransform(scale, 0, 0, scale, 0, 0);
     makeRocks();
   }
-  function draw(t, surface, floor, scroll, px, py, frames, gentle, paused) {
+  function draw(t, surface, floor, scroll, px, py, frames, gentle) {
     c.clearRect(0, 0, w, h);
-    if (paused) return;
     if (gentle) t *= 0.66;
     const m = w < 700,
       size = Math.min(w, h);

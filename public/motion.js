@@ -11,11 +11,9 @@
     cavern = one('#guia'),
     logo = one('h1');
   const wildlife = makeWildlife(one('#wildlife'));
-  const motion = one('#motion'),
-    reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (n) => Math.max(0, Math.min(1, n));
-  let paused = false,
-    anim = 0,
+  let anim = 0,
     last = 0,
     elapsed = 0;
   let pointerX = 0,
@@ -48,7 +46,7 @@
   });
   function paint() {
     const gentle = reduce.matches;
-    const stillCamera = paused || gentle;
+    const stillCamera = gentle;
     const frames = [];
     const h = one('.journey').clientHeight;
     const a = shoreline.getBoundingClientRect().top;
@@ -105,37 +103,25 @@
     cavern.querySelector('.guide').style.transform = stillCamera
       ? 'none'
       : 'translate(' + 44 * (1 - caveProgress) + 'px,' + 72 * (1 - caveProgress) + 'px)';
-    wildlife.draw(elapsed, water, stone, y, x, d, frames, gentle, paused);
+    wildlife.draw(elapsed, water, stone, y, x, d, frames, gentle);
   }
   function tick(now) {
     anim = 0;
     if (document.hidden) return;
     if (dirty || now - last >= (reduce.matches ? 49 : 32)) {
-      if (!paused) elapsed += Math.min(now - last, 75) / 1000;
+      elapsed += Math.min(now - last, 75) / 1000;
       last = now;
       dirty = false;
       px += (pointerX - px) * 0.115;
       py += (pointerY - py) * 0.115;
       paint();
     }
-    if (!paused) anim = requestAnimationFrame(tick);
+    anim = requestAnimationFrame(tick);
   }
   function update() {
     dirty = true;
     if (!anim && !document.hidden) anim = requestAnimationFrame(tick);
   }
-  function sync() {
-    document.documentElement.classList.toggle('paused', paused);
-    motion.title = paused ? 'Ativar animações' : 'Pausar animações';
-    motion.setAttribute('aria-label', motion.title);
-    motion.setAttribute('aria-pressed', String(paused));
-    motion.querySelector('path').setAttribute('d', paused ? 'M6 4V20L19 12Z' : 'M8 5v14m8-14v14');
-    update();
-  }
-  motion.onclick = () => {
-    paused = !paused;
-    sync();
-  };
   reduce.addEventListener('change', update);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -156,8 +142,7 @@
     { passive: true },
   );
   document.addEventListener('click', (event) => {
-    if (paused || reduce.matches || !event.detail || event.target.closest('header, .dock, footer'))
-      return;
+    if (reduce.matches || !event.detail || event.target.closest('header, footer')) return;
     if (!Element.prototype.animate) return;
     const tones = current === '#servidor' ? ['#5fe9ff', '#c7fff9'] : ['#ffba32', '#fffacf'];
     for (let i = 0; i < 9; i++) {
@@ -192,7 +177,6 @@
     observer.observe(shoreline);
     observer.observe(one('.hero'));
   }
-  one('.dock').hidden = false;
   document.documentElement.classList.add('animated');
-  sync();
+  update();
 })();

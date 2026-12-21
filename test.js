@@ -191,22 +191,27 @@ test('Interações de entrada, cópia, gráfico, guia e falhas de rede', async (
   assert.equal(elements.players.children.length, 0);
   assert.equal(elements.state.textContent, 'Offline');
 });
-test('O cenário começa animado sem áudio e só pausa por escolha do visitante', () => {
+test('O cenário começa animado sem áudio ou botão de pausa', () => {
   const script = require('node:fs').readFileSync(__dirname + '/public/motion.js', 'utf8');
   assert.doesNotMatch(script, /AudioContext|new Audio\(/);
+  assert.doesNotMatch(script, /#motion|paused/);
+  const html = require('node:fs').readFileSync(__dirname + '/public/index.html', 'utf8');
+  assert.doesNotMatch(html, /id="motion"|class="dock"/);
   for (const matches of [false, true]) {
     const frames = [];
     const elapsed = [];
-    const motion = { setAttribute() {}, querySelector: () => node };
+    const handlers = {};
     const node = {
       style: {},
       firstElementChild: { style: {} },
       clientHeight: 800,
       getBoundingClientRect: () => ({ top: 800 }),
       classList: { toggle() {}, add() {} },
-      addEventListener() {},
+      addEventListener(name, fn) {
+        handlers[name] = fn;
+      },
       setAttribute() {},
-      querySelector: (key) => (key === '#motion' ? motion : node),
+      querySelector: () => node,
       querySelectorAll: () => [],
     };
     require('node:vm').runInNewContext(script, {
@@ -215,18 +220,16 @@ test('O cenário começa animado sem áudio e só pausa por escolha do visitante
       addEventListener() {},
       matchMedia: () => ({ matches, addEventListener() {} }),
       makeWildlife: () => ({ draw: (time) => elapsed.push(time) }),
+      performance: { now: () => 120 },
       requestAnimationFrame: (fn) => frames.push(fn),
+      cancelAnimationFrame() {},
     });
     frames.shift()(60);
     frames.shift()(120);
     assert.ok(elapsed[1] > elapsed[0]);
-    motion.onclick();
     frames.shift()(180);
-    assert.equal(elapsed[2], elapsed[1]);
-    assert.equal(frames.length, 0);
-    motion.onclick();
-    frames.shift()(240);
-    assert.ok(elapsed[3] > elapsed[2]);
+    assert.ok(elapsed[2] > elapsed[1]);
+    assert.equal(frames.length, 1);
   }
 });
 
