@@ -108,12 +108,12 @@ function makeWildlife(canvas) {
     );
     c.restore();
   }
-  function fish(x, y, size, t, dir) {
+  function fish(x, y, size, t, dir, pitch = 0) {
     c.save();
     c.translate(x, y);
     c.scale(dir, 1);
     const swing = sin(6 * t);
-    model(0, 0, size, 0.29 * sin(2 * t), 0.13, 0.12 * cos(2 * t), (box) => {
+    model(0, 0, size, 0.29 * sin(2 * t), 0.13, pitch + 0.12 * cos(2 * t), (box) => {
       const orange = ['#ff842b', '#ffd057', '#ae3613', '#ffad46'];
       for (const [x, s, col] of [
         [-3, 2, orange],
@@ -144,6 +144,177 @@ function makeWildlife(canvas) {
         if (i < 4 && i > 0) box(-len / 2 + 1.5, i - 4.5, 2.12, 1, 1, 0.28, '#fff');
       }
     });
+  }
+  // Work in the coordinates of each painting, including its cover crop and the scrolling camera.
+  const portrait = matchMedia('(max-aspect-ratio: 4/5)');
+  const compact = matchMedia('(max-width: 800px)');
+  const narrow = matchMedia('(max-width: 620px)');
+  function inScene({ zoom, dx, dy, ax, ay }, width, height, align, draw) {
+    const fit = Math.max(w / width, h / height);
+    c.save();
+    c.translate(
+      dx + w * ax * (1 - zoom) + (w - width * fit) * align * zoom,
+      dy + h * ay * (1 - zoom) + (h - height * fit) * 0.5 * zoom,
+    );
+    c.scale(fit * zoom, fit * zoom);
+    draw();
+    c.restore();
+  }
+  function glow(x, y, r, rgb, strength) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${strength})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function gleam(x, y, size, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4,
+        r = i % 2 ? size * 0.22 : size;
+      c.lineTo(x + r * cos(a), y + r * sin(a) * 1.25);
+    }
+    c.closePath();
+    c.fill();
+  }
+  function rays(x, y, length, t, alpha) {
+    c.save();
+    c.translate(x, y);
+    const light = c.createLinearGradient(0, 0, 0, length);
+    light.addColorStop(0, '#fffacd');
+    light.addColorStop(1, 'rgba(178,251,255,0)');
+    c.fillStyle = light;
+    for (let i = 0; i < 7; i++) {
+      const slope = -0.32 - i * 0.13 + 0.08 * sin(t * 0.57 + i * 0.4);
+      c.globalAlpha = alpha * (0.66 + 0.34 * sin(t * 0.93 + i));
+      c.beginPath();
+      c.moveTo(-i * 4, 0);
+      c.lineTo(length * slope, length);
+      c.lineTo(length * (slope + 0.05 + hash(i) * 0.11), length);
+      c.lineTo(-i * 4 + 4, 0);
+      c.fill();
+    }
+    c.restore();
+  }
+  function falls(x, y, width, drop, t) {
+    c.save();
+    for (let i = 0; i < 32; i++) {
+      const f = (hash(i * 8) + t * (0.73 + hash(i) * 0.75)) % 1;
+      const xx = x + width * (hash(i * 13) - 0.5);
+      c.fillStyle = i % 3 ? '#e6ffff' : '#8efaff';
+      c.globalAlpha = sin(f * PI) * 0.68;
+      c.fillRect(xx, y + f * drop, 0.45 + hash(i), 1 + f * drop * 0.16);
+      const splash = (hash(i * 7) + t * 1.2) % 1;
+      c.globalAlpha = (1 - splash) * 0.84;
+      c.fillRect(
+        xx + sin(i) * splash * width * 0.64,
+        y + drop - 4 * splash * (1 - splash) * width * hash(i) * 0.64,
+        1,
+        1,
+      );
+    }
+    c.restore();
+  }
+  function ripple(x, y, p, size) {
+    c.save();
+    c.globalAlpha = 0.88 * (1 - p);
+    c.lineWidth = 0.8;
+    c.strokeStyle = '#dfffff';
+    c.beginPath();
+    c.ellipse(x, y, size * p, size * p * 0.18, 0, 0, PI * 2);
+    c.stroke();
+    c.restore();
+  }
+  function lake(t, small, gentle) {
+    const [width, waterline, depth] = small ? [203, 292, 72] : [520, 221, 57];
+    if (small) {
+      rays(174, 13, 179, t, 0.17);
+      falls(46, 236, 11, 53, t);
+    } else {
+      rays(445, 8, 178, t, 0.21);
+      falls(121, 150, 23, 67, t);
+      falls(435, 95, 7, 22, t);
+    }
+    c.save();
+    for (let i = 0; i < (small ? 65 : 155); i++) {
+      const f = hash(i * 31 + 90);
+      const x = (0.5 + (hash(i * 19) - 0.5) * (0.74 - 0.2 * f)) * width + sin(t * 1.47 + i) * 3;
+      const y = waterline + f * depth + sin(i + t * 1.23) * 1.5;
+      const flash = Math.max(0, sin(t * 2.25 + i * 12.3));
+      c.globalAlpha = flash * 0.67;
+      c.fillStyle = '#d8ffff';
+      c.fillRect(x, y, (2 + 7 * f) * flash, 0.45 + f * 0.51);
+      if (i % 9 === 0) gleam(x, y, flash * flash * 3.2, '#fffbd6');
+    }
+    c.restore();
+    if (gentle) return;
+    // A fish leaps between two expanding rings. Pitch follows the tangent to the arc.
+    const cycle = t + 4.6;
+    const dir = Math.floor(cycle / 5.6) % 2 ? -1 : 1;
+    const phase = cycle % 5.6;
+    const start = width * (dir === 1 ? 0.19 : 0.81);
+    const base = waterline + depth * (small ? 1.12 : 0.42);
+    const length = small ? 37 : 59;
+    const lift = small ? 15 : 31;
+    if (phase < 1.1) ripple(start, base, phase / 1.1, 15);
+    const p = phase / 0.96;
+    if (p < 1) {
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, width, base);
+      c.clip();
+      fish(
+        start + p * length * dir,
+        base + 3 - 4 * lift * p * (1 - p),
+        small ? 0.97 : 1.37,
+        t * 1.55,
+        dir,
+        Math.atan((4 * lift * (2 * p - 1)) / length),
+      );
+      c.restore();
+    }
+    if (phase > 0.92 && phase < 2.32) {
+      const f = (phase - 0.92) / 1.4;
+      const end = start + dir * length;
+      ripple(end, base, f, 24);
+      if (f > 0.15) ripple(end, base, (f - 0.15) / 0.85, 15);
+      c.fillStyle = '#d6ffff';
+      for (let i = 0; i < 11; i++) {
+        const a = f * 2.5;
+        if (a > 1) break;
+        c.fillRect(
+          end + sin(i * 5) * a * 16,
+          base - 4 * a * (1 - a) * (3 + hash(i) * 8),
+          1.1,
+          1.35,
+        );
+      }
+    }
+  }
+  function cavern(t) {
+    for (const [x, y, r] of [
+      [164, 83, 38],
+      [228, 141, 16],
+      [99, 203, 56],
+      [502, 155, 30],
+      [507, 62, 26],
+    ]) {
+      glow(x, y, r, '255,171,37', 0.31 + 0.11 * sin(t * 3 + x) + 0.05 * sin(t * 7 + y));
+    }
+    for (const [x, y] of [
+      [41, 128],
+      [67, 72],
+      [109, 200],
+      [61, 211],
+      [86, 192],
+      [167, 270],
+      [126, 256],
+      [70, 267],
+    ]) {
+      const shine = Math.max(0, cos(t * 1.57 + x)) ** 8;
+      gleam(x, y, shine * 6, '#f2ffff');
+    }
   }
   function water(top, t) {
     // The same ribbon covers the exact seam between the surface and reef.
@@ -209,9 +380,10 @@ function makeWildlife(canvas) {
     c.setTransform(scale, 0, 0, scale, 0, 0);
     makeRocks();
   }
-  function draw(t, surface, floor, scroll, px, py, paused) {
+  function draw(t, surface, floor, scroll, px, py, frames, gentle, paused) {
     c.clearRect(0, 0, w, h);
     if (paused) return;
+    if (gentle) t *= 0.66;
     const m = w < 700,
       size = Math.min(w, h);
     if (surface > 0) {
@@ -219,8 +391,10 @@ function makeWildlife(canvas) {
       c.beginPath();
       c.rect(0, 0, w, surface);
       c.clip();
+      const small = portrait.matches;
+      inScene(frames[0], small ? 203 : 520, small ? 430 : 293, 0.5, () => lake(t, small, gentle));
       // drifting leaves have independent depth and spin
-      for (let i = 0; i < (m ? 12 : 26); i++) {
+      for (let i = 0; i < (gentle ? 0 : m ? 14 : 30); i++) {
         const f = hash(i + 9),
           p = (hash(i + 1) + t * (0.025 + f * 0.04)) % 1;
         const x = w * hash(i * 17) + sin(t * 0.79 + i) * 23 + px * f * 18;
@@ -231,17 +405,19 @@ function makeWildlife(canvas) {
         c.fillRect(0, 0, 3 + f * 9, (2 + f * 5) * sin(t * 2 + i));
         c.restore();
       }
-      const rise = (surface - h) * 0.68;
+      const rise = Math.min(0, surface - h) * 0.68;
+      const roam = gentle ? 0.36 : 1;
+      const path = (m ? 0.1 : 0.078) * w * roam;
       bee(
-        w * (m ? 0.15 : 0.228) + sin(t * 0.84) * w * 0.034 + px * 16,
-        h * (m ? 0.44 : 0.53) + cos(t * 1.7) * 12 + rise + py * 9,
+        w * (m ? 0.153 : 0.175) + sin(t * 0.94) * path + px * 16,
+        h * (m ? 0.445 : 0.54) + cos(t * 1.64) * h * (m ? 0.022 : 0.081) * roam + rise + py * 9,
         size * 0.0083,
         t,
         1,
       );
       bee(
-        w * (m ? 0.8 : 0.77) + cos(t * 0.64) * w * 0.03 + px * 10,
-        h * (m ? 0.132 : 0.32) + sin(t * 1.84) * 10 + rise + py * 10,
+        w * (m ? 0.78 : 0.815) + cos(t * 0.76) * path + px * 10,
+        h * (m ? 0.168 : 0.34) + sin(t * 1.51) * h * (m ? 0.034 : 0.077) * roam + rise + py * 10,
         size * 0.0057,
         t + 5,
         -1,
@@ -253,6 +429,17 @@ function makeWildlife(canvas) {
       c.beginPath();
       c.rect(0, surface, w, floor - surface);
       c.clip();
+      inScene(frames[1], 520, 293, compact.matches ? 0.8 : 0.5, () => {
+        rays(388, -5, 240, t, 0.22);
+        for (const [x, y] of [
+          [361, 107],
+          [425, 83],
+          [313, 164],
+          [351, 173],
+          [369, 240],
+        ])
+          glow(x, y, 24, '48,251,245', 0.21 + 0.17 * sin(t * 1.6 + x));
+      });
       const delta = Math.max(0, surface) + Math.min(0, floor - h);
       for (let i = 0; i < 46; i++) {
         const seed = hash(i * 127),
@@ -269,12 +456,13 @@ function makeWildlife(canvas) {
         c.fillRect(x - r * 0.56, y - r * 0.86, r * 0.6, r * 0.4);
       }
       for (let i = 0; i < 4; i++) {
+        const phase = t * 0.66 + i * 0.255;
         const x =
-          w * (0.7 + 0.115 * sin(t * 0.52 + i * 0.23) + 0.05 * i) -
+          w * ((m ? 0.53 : 0.69) + (gentle ? 0.035 : m ? 0.32 : 0.18) * sin(phase) + 0.038 * i) -
           Math.min(w * 0.24, Math.max(0, (h - floor) * 0.4));
         const y =
           h * ((m ? 0.155 : 0.54) + sin(t * 1.3 + i * 4) * 0.041 + i * 0.047) + delta * 0.42;
-        fish(x, y, (m ? 3.1 : 6.5) - i * 0.42, t + i, cos(t * 0.52 + i * 0.23) < 0 ? -1 : 1);
+        fish(x, y, (m ? 3.1 : 6.5) - i * 0.42, t + i, cos(phase) < 0 ? -1 : 1);
       }
       c.restore();
     }
@@ -283,6 +471,9 @@ function makeWildlife(canvas) {
       c.beginPath();
       c.rect(0, floor, w, h - floor);
       c.clip();
+      inScene(frames[2], 520, 293, narrow.matches ? 0.18 : compact.matches ? 0.26 : 0.5, () =>
+        cavern(t),
+      );
       for (let i = 0; i < 42; i++) {
         const p = (hash(i) + t * (0.04 + hash(18 + i) * 0.12)) % 1;
         c.fillStyle = 'rgba(255,191,76,' + sin(p * PI) + ')';
@@ -294,16 +485,23 @@ function makeWildlife(canvas) {
           s,
         );
       }
-      gem(
-        (m ? 0.28 : 0.184) * w + px * 14,
-        h * (m ? 0.155 : 0.484) + sin(2 * t) * 9 + Math.max(0, floor) * 0.71,
-        t,
-        size * 0.0079,
-      );
+      const gx = (m ? 0.28 : 0.184) * w + px * 14;
+      const gy = h * (m ? 0.155 : 0.484) + sin(2 * t) * 9 + Math.max(0, floor) * 0.71;
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4 + t * 1.56;
+        const r = size * (0.048 + 0.023 * hash(i));
+        gleam(
+          gx + cos(a) * r,
+          gy + sin(a) * r * 0.61,
+          size * 0.006 * (1 + sin(i + t * 3)),
+          '#cbfffc',
+        );
+      }
+      gem(gx, gy, t, size * 0.0079);
       c.restore();
     }
-    if (surface > -80 && surface < h + 80) water(surface, t);
-    if (floor > -rock.height && floor < h + rock.height)
+    if (surface > (gentle ? 0 : -80) && surface < h + (gentle ? 0 : 80)) water(surface, t);
+    if (floor > (gentle ? 0 : -rock.height) && floor < h + (gentle ? 0 : rock.height))
       c.drawImage(rock, 0, floor - rock.height * 0.5);
   }
   resize();

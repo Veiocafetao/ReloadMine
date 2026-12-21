@@ -280,11 +280,81 @@ h1 {
   position: relative;
   animation: land 0.85s cubic-bezier(0.2, 0.94, 0.32, 1.15) backwards;
 }
+.spark {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 6px #ffefc27a;
+}
+.paused .spark {
+  display: none;
+}
+.emblem {
+  display: block;
+  position: relative;
+  animation: hovering 4.8s ease-in-out infinite;
+}
+.emblem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: url('/crest.webp') center / contain no-repeat;
+  mask: url('/crest.webp') center / contain no-repeat;
+  background: linear-gradient(
+      111deg,
+      transparent 42%,
+      #fff5c62b 47%,
+      #fff9dcbd 49%,
+      #fff8df54 51%,
+      transparent 54%
+    )
+    115% 0 / 300% 100% no-repeat;
+  animation: gild 6.6s 0.55s infinite;
+}
+.emblem::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 9%;
+  left: 50%;
+  width: 10%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #fff 0%, #fff6ac 20%, #ffb83755 50%, transparent);
+  clip-path: polygon(50% 0, 55% 42%, 94% 50%, 55% 55%, 50% 100%, 45% 55%, 6% 50%, 45% 42%);
+  animation: glint 3.3s ease-in-out infinite;
+  translate: -50% -50%;
+}
+@keyframes gild {
+  0% {
+    background-position: 110% 0;
+  }
+  26%,
+  100% {
+    background-position: -10% 0;
+  }
+}
+@keyframes glint {
+  0%,
+  52%,
+  100% {
+    scale: 0;
+    rotate: 0deg;
+  }
+  24% {
+    scale: 1.2;
+    rotate: 90deg;
+  }
+  51% {
+    rotate: 180deg;
+  }
+}
 h1 img {
   width: 100%;
   height: auto;
   filter: drop-shadow(0 9px 9px #07323f70);
-  animation: hovering 6s ease-in-out infinite;
 }
 .hero-copy {
   display: grid;
@@ -474,13 +544,6 @@ footer a:hover {
 #motion svg {
   width: 15px;
   height: 15px;
-}
-#audio[aria-pressed='false'] .sound,
-#audio[aria-pressed='true'] .silent {
-  display: none;
-}
-#audio[aria-pressed='true'] {
-  color: var(--highlight);
 }
 .report,
 .guide {
@@ -756,7 +819,7 @@ footer a {
 }
 @keyframes hovering {
   50% {
-    transform: translateY(-7px);
+    transform: translateY(-10px) rotate(0.55deg);
   }
 }
 @keyframes up {
@@ -1101,8 +1164,32 @@ footer a {
   .address {
     font-size: 14px;
   }
-  .dock, .dive {
+  .dock,
+  .dive {
     bottom: 9px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .report > *,
+    .guide > h2,
+    .guide li,
+    .guide .fields,
+    .guide .launch {
+      animation: surface linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 95%;
+    }
+    @keyframes surface {
+      from {
+        opacity: 0.5;
+        translate: 0 18px;
+      }
+      to {
+        opacity: 1;
+        translate: 0;
+      }
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1110,11 +1197,22 @@ footer a {
     scroll-behavior: auto;
   }
   *,
-  *:before,
-  *:after {
+  *:not(.emblem):before,
+  *:not(.emblem):after {
     animation: none !important;
     transition: none !important;
   }
+  .emblem:after {
+    opacity: 0.62;
+    animation-duration: 9s;
+  }
+  .emblem:before {
+    animation-duration: 5s;
+  }
+}
+.paused .emblem:before,
+.paused .emblem:after {
+  display: none;
 }
 :root.paused {
   scroll-behavior: auto;

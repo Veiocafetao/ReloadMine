@@ -28,6 +28,7 @@ test('Página pública, API, sinal do jogo e isolamento', async (t) => {
   assert.ok(html.includes('href="' + process.env.WHATSAPP_INVITE + '"'));
   assert.doesNotMatch(html, /psychic-celebrity|altare\.global/);
   assert.match(html, /<link rel="icon"[^>]+href="\/reload-64.png"/);
+  assert.doesNotMatch(html, /<audio|id="audio"/);
   assert.equal((await get('/favicon.ico')).headers.get('content-type'), 'image/png');
   for (const file of [
     '/site.js',
@@ -190,6 +191,45 @@ test('Interações de entrada, cópia, gráfico, guia e falhas de rede', async (
   assert.equal(elements.players.children.length, 0);
   assert.equal(elements.state.textContent, 'Offline');
 });
+test('O cenário começa animado sem áudio e só pausa por escolha do visitante', () => {
+  const script = require('node:fs').readFileSync(__dirname + '/public/motion.js', 'utf8');
+  assert.doesNotMatch(script, /AudioContext|new Audio\(/);
+  for (const matches of [false, true]) {
+    const frames = [];
+    const elapsed = [];
+    const motion = { setAttribute() {}, querySelector: () => node };
+    const node = {
+      style: {},
+      firstElementChild: { style: {} },
+      clientHeight: 800,
+      getBoundingClientRect: () => ({ top: 800 }),
+      classList: { toggle() {}, add() {} },
+      addEventListener() {},
+      setAttribute() {},
+      querySelector: (key) => (key === '#motion' ? motion : node),
+      querySelectorAll: () => [],
+    };
+    require('node:vm').runInNewContext(script, {
+      window: { scrollY: 0 },
+      document: { ...node, documentElement: node },
+      addEventListener() {},
+      matchMedia: () => ({ matches, addEventListener() {} }),
+      makeWildlife: () => ({ draw: (time) => elapsed.push(time) }),
+      requestAnimationFrame: (fn) => frames.push(fn),
+    });
+    frames.shift()(60);
+    frames.shift()(120);
+    assert.ok(elapsed[1] > elapsed[0]);
+    motion.onclick();
+    frames.shift()(180);
+    assert.equal(elapsed[2], elapsed[1]);
+    assert.equal(frames.length, 0);
+    motion.onclick();
+    frames.shift()(240);
+    assert.ok(elapsed[3] > elapsed[2]);
+  }
+});
+
 test('As áreas do painel são únicas e somente a lista de jogadores começa visível', () => {
   const html = require('node:fs').readFileSync(__dirname + '/public/admin.html', 'utf8');
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);

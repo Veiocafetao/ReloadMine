@@ -12,10 +12,9 @@
     logo = one('h1');
   const wildlife = makeWildlife(one('#wildlife'));
   const motion = one('#motion'),
-    audio = one('#audio'),
     reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (n) => Math.max(0, Math.min(1, n));
-  let paused = reduce.matches,
+  let paused = false,
     anim = 0,
     last = 0,
     elapsed = 0;
@@ -25,7 +24,7 @@
     py = 0;
   let current = '',
     dirty = true;
-  const sound = createSound();
+
   function setOpen(open) {
     header.classList.toggle('open', open);
     menu.setAttribute('aria-expanded', String(open));
@@ -47,71 +46,10 @@
   header.addEventListener('focusout', (e) => {
     if (e.relatedTarget && !header.contains(e.relatedTarget)) setOpen(false);
   });
-  function createSound() {
-    let ctx, master, low, wind;
-    function mix(scene) {
-      if (!ctx) return;
-      const target = scene === '#servidor' ? 190 : scene === '#guia' ? 670 : 1250;
-      low.frequency.setTargetAtTime(target, ctx.currentTime, 0.26);
-      wind.frequency.setTargetAtTime(
-        scene === '#servidor' ? 84 : scene === '#guia' ? 110 : 220,
-        ctx.currentTime,
-        0.33,
-      );
-    }
-    async function toggle() {
-      if (!ctx) {
-        ctx = new AudioContext();
-        const sound = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
-        const samples = sound.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-        const source = ctx.createBufferSource();
-        source.buffer = sound;
-        source.loop = true;
-        low = ctx.createBiquadFilter();
-        low.type = 'lowpass';
-        low.Q.value = 0.28;
-        const high = ctx.createBiquadFilter();
-        high.type = 'highpass';
-        high.frequency.value = 85;
-        master = ctx.createGain();
-        master.gain.value = 0;
-        source.connect(high).connect(low).connect(master).connect(ctx.destination);
-        source.start();
-        wind = ctx.createOscillator();
-        wind.type = 'sine';
-        const gain = ctx.createGain();
-        gain.gain.value = 0.04;
-        const tide = ctx.createOscillator(),
-          depth = ctx.createGain();
-        tide.frequency.value = 0.135;
-        depth.gain.value = 0.032;
-        tide.connect(depth).connect(gain.gain);
-        wind.connect(gain).connect(master);
-        wind.start();
-        tide.start();
-        mix(current);
-      }
-      const on = audio.getAttribute('aria-pressed') !== 'true';
-      if (on) await ctx.resume();
-      master.gain.setTargetAtTime(on ? 0.19 : 0, ctx.currentTime, 0.12);
-      audio.setAttribute('aria-pressed', String(on));
-      audio.title = on ? 'Silenciar ambiente' : 'Ativar som ambiente';
-      audio.setAttribute('aria-label', audio.title);
-    }
-    return {
-      mix,
-      toggle,
-      visibility() {
-        if (!ctx) return;
-        if (document.hidden) ctx.suspend();
-        else if (audio.getAttribute('aria-pressed') === 'true') ctx.resume();
-      },
-    };
-  }
-  if (!window.AudioContext) audio.hidden = true;
-  audio.onclick = () => sound.toggle().catch(() => show('O navegador não liberou o áudio.'));
   function paint() {
+    const gentle = reduce.matches;
+    const stillCamera = paused || gentle;
+    const frames = [];
     const h = one('.journey').clientHeight;
     const a = shoreline.getBoundingClientRect().top;
     const b = cavern.getBoundingClientRect().top;
@@ -119,13 +57,12 @@
     const coastProgress = clamp(1 - a / h),
       caveProgress = clamp(1 - b / h);
     // Accelerate the edges just outside the viewport, leaving each chapter at rest.
-    const line = (top, overscan) => (paused ? top : top + (2 * clamp(top / h) - 1) * overscan);
+    const line = (top, overscan) => (stillCamera ? top : top + (2 * clamp(top / h) - 1) * overscan);
     const water = line(a, 84),
       stone = line(b, Math.min(164, Math.max(100, h * 0.22)));
     const section = b <= h * 0.49 ? '#guia' : a <= h * 0.49 ? '#servidor' : '#inicio';
     if (current !== section) {
       current = section;
-      sound.mix(section);
       for (const link of links) {
         if (link.hash === current) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
@@ -134,12 +71,14 @@
     header.classList.toggle('away', y > 60);
     reef.style.clipPath = 'inset(' + Math.max(0, water) + 'px 0 0)';
     mine.style.clipPath = 'inset(' + Math.max(0, stone) + 'px 0 0)';
-    const x = paused ? 0 : px,
-      d = paused ? 0 : py;
+    const x = stillCamera ? 0 : px,
+      d = stillCamera ? 0 : py;
     const camera = (layer, depth, ax, ay, move) => {
-      layer.firstElementChild.style.transform = paused
-        ? 'none'
-        : 'translate3d(' + -x * 5 + 'px,' + (move - d * 4) + 'px,0) scale(' + (1.045 + depth) + ')';
+      const zoom = stillCamera ? 1 : 1.045 + depth;
+      const dx = stillCamera ? 0 : -x * 5;
+      const dy = stillCamera ? 0 : move - d * 4;
+      frames.push({ zoom, dx, dy, ax: ax / 100, ay: ay / 100 });
+      layer.firstElementChild.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${zoom})`;
       layer.firstElementChild.style.transformOrigin = ax + '% ' + ay + '%';
     };
     camera(surface, 0.35 * coastProgress, 50, 78, Math.min(0, water - h) * 0.81);
@@ -151,7 +90,7 @@
       Math.max(0, water) * 0.76 + Math.min(0, stone - h) * 0.58,
     );
     camera(mine, 0.31 * (1 - caveProgress), 26, 56, Math.max(0, stone) * 0.58);
-    logo.style.transform = paused
+    logo.style.transform = stillCamera
       ? 'none'
       : 'translate3d(' +
         x * 11 +
@@ -160,19 +99,19 @@
         'px,0) rotate(' +
         x * 0.9 +
         'deg)';
-    shoreline.querySelector('.report').style.transform = paused
+    shoreline.querySelector('.report').style.transform = stillCamera
       ? 'none'
       : 'translate(' + -54 * (1 - coastProgress) + 'px,' + -52 * caveProgress + 'px)';
-    cavern.querySelector('.guide').style.transform = paused
+    cavern.querySelector('.guide').style.transform = stillCamera
       ? 'none'
       : 'translate(' + 44 * (1 - caveProgress) + 'px,' + 72 * (1 - caveProgress) + 'px)';
-    wildlife.draw(elapsed, water, stone, y, x, d, paused);
+    wildlife.draw(elapsed, water, stone, y, x, d, frames, gentle, paused);
   }
   function tick(now) {
     anim = 0;
     if (document.hidden) return;
-    if (dirty || now - last >= 32) {
-      elapsed += paused ? 0 : Math.min(now - last, 75) / 1000;
+    if (dirty || now - last >= (reduce.matches ? 49 : 32)) {
+      if (!paused) elapsed += Math.min(now - last, 75) / 1000;
       last = now;
       dirty = false;
       px += (pointerX - px) * 0.115;
@@ -197,12 +136,14 @@
     paused = !paused;
     sync();
   };
-  reduce.addEventListener('change', () => {
-    paused = reduce.matches;
-    sync();
-  });
+  reduce.addEventListener('change', update);
   document.addEventListener('visibilitychange', () => {
-    sound.visibility();
+    if (document.hidden) {
+      cancelAnimationFrame(anim);
+      anim = 0;
+      return;
+    }
+    last = performance.now();
     update();
   });
   addEventListener(
@@ -214,6 +155,33 @@
     },
     { passive: true },
   );
+  document.addEventListener('click', (event) => {
+    if (paused || reduce.matches || !event.detail || event.target.closest('header, .dock, footer'))
+      return;
+    if (!Element.prototype.animate) return;
+    const tones = current === '#servidor' ? ['#5fe9ff', '#c7fff9'] : ['#ffba32', '#fffacf'];
+    for (let i = 0; i < 9; i++) {
+      const spark = document.createElement('span');
+      spark.className = 'spark';
+      spark.style.background = tones[i % 2];
+      spark.style.left = event.clientX + 'px';
+      spark.style.top = event.clientY + 'px';
+      document.body.append(spark);
+      const a = (i * 2 * Math.PI) / 9;
+      const reach = 34 + Math.random() * 38;
+      const x = Math.cos(a) * reach,
+        y = Math.sin(a) * reach;
+      const flight = spark.animate(
+        [
+          { transform: 'translate(0,0) scale(.55)' },
+          { transform: `translate(${x * 0.75}px,${y * 0.75 - 10}px) rotate(80deg)`, offset: 0.48 },
+          { transform: `translate(${x}px,${y + 15}px) rotate(160deg) scale(0)`, opacity: 0 },
+        ],
+        { duration: 510 + Math.random() * 210, easing: 'ease-out' },
+      );
+      flight.onfinish = () => spark.remove();
+    }
+  });
   addEventListener('scroll', update, { passive: true });
   addEventListener('resize', () => {
     wildlife.resize();
