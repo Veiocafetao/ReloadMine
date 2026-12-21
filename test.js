@@ -233,13 +233,13 @@ test('O cenário começa animado sem áudio ou botão de pausa', () => {
   }
 });
 
-test('A logo e os elementos acompanham a rolagem', () => {
+test('A rolagem mantem a logo e o conteudo visiveis e preserva os efeitos da logo', () => {
   const css = require('node:fs').readFileSync(__dirname + '/public/site.css', 'utf8');
-  assert.match(css, /animation-timeline:\s*view\(block\)/);
-  assert.match(css, /\.emblem img\s*\{[^}]*logo-scroll-glow/s);
-  assert.match(css, /\.report > #players\s*\{[^}]*animation-range:\s*entry/s);
-  assert.match(css, /\.guide > ol > li,/);
-  assert.match(css, /@keyframes scroll-reveal/);
+  const script = require('node:fs').readFileSync(__dirname + '/public/motion.js', 'utf8');
+  assert.doesNotMatch(css, /animation-timeline|scroll-reveal|story-piece|--leaving/);
+  assert.doesNotMatch(script, /moveLogo|revealContent|--arrive|--reveal/);
+  assert.match(css, /\.crest-face\s*\{[^}]*hovering/s);
+  assert.match(css, /@keyframes trace-loop/);
 });
 
 test('As áreas do painel são únicas e somente a lista de jogadores começa visível', () => {
