@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#141021" />
+    <meta name="theme-color" content="#0e393c" />
     <title>ReloadMine • Servidor de Minecraft Bedrock</title>
     <meta
       name="description"
@@ -19,10 +19,11 @@
     <meta property="og:locale" content="pt_BR" />
     <link rel="icon" type="image/png" sizes="64x64" href="/reload-64.png" />
     <link rel="apple-touch-icon" href="/reload-180.png" />
-    <link rel="preload" href="/russo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/site.css" />
     <script src="/site.js" defer></script>
+    <script src="/wildlife.js" defer></script>
     <script src="/motion.js" defer></script>
   </head>
   <body id="inicio">
@@ -36,122 +37,113 @@
       <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-7h5" /></symbol>
     </svg>
     <header>
-      <nav class="wrap" aria-label="Principal">
+      <nav aria-label="Principal">
         <a class="brand" href="#inicio"
-          ><img width="48" height="48" src="/reload-180.png" alt="" /><span
-            >Reload<b>Mine</b></span
-          ></a
+          ><img width="48" height="48" src="/reload-180.png" alt="" />ReloadMine</a
         >
         <div id="links">
-          <a href="#inicio" aria-current="location">Início</a><a href="#servidor">Servidor</a
+          <a href="#inicio" aria-current="location">Início</a><a href="#servidor">O mundo</a
           ><a href="#guia">Como entrar</a>
           <!--whatsapp-->
         </div>
         <a class="admin" href="/admin"
-          ><svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M12 2 3.5 5.5v5.7c0 5 4.3 8.9 8.5 10.8 4.2-1.9 8.5-5.8 8.5-10.8V5.5z" />
-            <path d="m9 12 2 2 4-4" /></svg
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="10" width="16" height="12" rx="3" />
+            <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2" /></svg
           >Painel ADM</a
         >
         <button id="menu" aria-label="Menu" aria-controls="links" aria-expanded="false">
-          <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+          <svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20" /></svg>
         </button>
       </nav>
     </header>
+    <div class="journey" aria-hidden="true">
+      <div class="landscape shore">
+        <picture
+          ><source media="(max-aspect-ratio: 4/5)" srcset="/mobile.webp" />
+          <img src="/coast.webp" fetchpriority="high" alt=""
+        /></picture>
+      </div>
+      <div class="landscape reef"><img src="/reef.webp" alt="" /></div>
+      <div class="landscape mine"><img src="/mine.webp" alt="" /></div>
+      <canvas id="wildlife"></canvas>
+    </div>
     <main>
-      <section class="hero" aria-labelledby="title">
-        <div class="scene">
-          <img src="/vale.webp" alt="" fetchpriority="high" width="1902" height="827" /><canvas
-            aria-hidden="true"
-          ></canvas>
-        </div>
-        <div class="wrap intro">
-          <p class="eyebrow">
-            <img src="/bloco.svg" width="27" height="30" alt="" />Minecraft Bedrock <i></i> Survival
-          </p>
-          <h1 id="title">Reload<span>Mine</span></h1>
-          <p class="tagline">Jogue, conquiste e faça amigos.</p>
-          <div class="actions">
-            <a
-              id="play"
-              class="cta"
-              href="minecraft://connect?serverUrl=psychic-celebrity.tun.ply.gg&amp;serverPort=19132"
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="currentColor" stroke-width="2.7" d="M6 4v16l13-8z" /></svg
-              >Jogar agora</a
+      <section class="chapter hero" aria-label="ReloadMine">
+        <div class="start">
+          <h1>
+            <img
+              src="/crest.webp"
+              alt="Reload Minecraft"
+              fetchpriority="high"
+              width="1774"
+              height="887"
+            />
+          </h1>
+          <div class="hero-copy">
+            <p class="tagline">Jogue, conquiste e faça amigos.</p>
+            <a class="live" href="#servidor" title="Ver jogadores e conexão"
+              ><strong id="state" role="status">Consultando</strong
+              ><span><b id="count">—</b> <span id="cap">/ 30</span> jogadores</span
+              ><span
+                ><svg viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V4" /></svg
+                ><span id="ping">—</span></span
+              ></a
             >
-            <a
-              class="cta secondary"
-              id="save"
-              href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"
-              ><svg aria-hidden="true"><use href="#add" /></svg>Adicionar servidor</a
-            >
-          </div>
-          <button class="address" data-copy="both" title="Copiar IP e porta">
-            <span>psychic-celebrity.tun.ply.gg:19132</span
-            ><svg aria-hidden="true"><use href="#copy" /></svg>
-          </button>
-          <p id="fallback" role="status" hidden>
-            O jogo abriu só no menu? <a href="#guia">Veja como salvar manualmente.</a>
-          </p>
-        </div>
-        <button id="motion" aria-label="Pausar animações" title="Pausar animações" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 5v14m8-14v14" stroke-width="4" />
-          </svg>
-        </button>
-      </section>
-      <section id="servidor" class="wrap" aria-label="Status do servidor">
-        <div class="strip">
-          <div class="realm">
-            <img src="/world-icon.jpg" width="68" height="68" alt="Sala de baús do servidor" />
-            <div><strong>Meu Mapinha</strong><span id="state" role="status">Consultando</span></div>
-          </div>
-          <a class="stat" href="#jogadores">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="9" cy="8" r="3.6" />
-              <path
-                d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 4 5v1"
-              />
-            </svg>
-            <div>
-              Jogadores<strong
-                ><span id="count">—</span> <span id="cap">/ 30</span
-                ><svg aria-hidden="true"><use href="#chevron" /></svg
-              ></strong>
+            <div class="actions">
+              <a
+                id="play"
+                class="cta play"
+                href="minecraft://connect?serverUrl=psychic-celebrity.tun.ply.gg&amp;serverPort=19132"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" stroke-width="3" d="M5 4v16l14-8z" /></svg
+                >Jogar agora</a
+              >
+              <a
+                class="cta save"
+                id="save"
+                href="minecraft://?addExternalServer=ReloadMine|psychic-celebrity.tun.ply.gg:19132"
+                ><svg aria-hidden="true"><use href="#add" /></svg>Adicionar servidor</a
+              >
             </div>
-          </a>
-          <a class="stat" href="#latencia">
-            <svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2.75">
-              <path d="M4 20v-3m5 3v-7m5 7V9m5 11V4" />
-            </svg>
-            <div>Ping do servidor<strong id="ping">—</strong></div>
-          </a>
-          <div class="stat">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3.5 2" />
-            </svg>
-            <div>Tempo online<strong id="uptime">—</strong></div>
+            <button class="address" data-copy="both" title="Copiar IP e porta">
+              psychic-celebrity.tun.ply.gg:19132<svg aria-hidden="true"><use href="#copy" /></svg>
+            </button>
+            <p id="fallback" role="status" hidden>
+              Abriu só o menu? <a href="#guia">Veja a entrada manual.</a>
+            </p>
           </div>
         </div>
-        <div class="sync">
-          <span id="time">Buscando sinal</span
-          ><button id="refresh" aria-label="Atualizar status" title="Atualizar status">
-            <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6" /></svg>
-          </button>
-        </div>
+        <a href="#servidor" class="dive"
+          >Mergulhe para explorar<svg aria-hidden="true"><use href="#chevron" /></svg
+        ></a>
+      </section>
+      <section class="chapter ocean" id="servidor" aria-labelledby="world">
         <div class="report">
-          <section id="jogadores" data-reveal>
-            <h2>Jogadores online <span id="playersN"></span></h2>
-            <div id="players">Consultando jogadores…</div>
-          </section>
-          <section id="latencia" data-reveal>
-            <div class="chart-title">
-              <h3>
-                <svg aria-hidden="true"><use href="#pulse" /></svg>Latência
-              </h3>
-              <span id="source">Aguardando</span>
+          <div class="caption">
+            <img src="/bloco.svg" width="25" height="28" alt="" />Minecraft Bedrock
+            <span>Survival</span>
+          </div>
+          <h2 id="world">Meu Mapinha</h2>
+          <div class="sync">
+            <span id="time">Buscando sinal</span
+            ><button id="refresh" title="Atualizar status" aria-label="Atualizar status">
+              <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6" /></svg>
+            </button>
+          </div>
+          <h3>Jogadores online <span id="playersN"></span></h3>
+          <div id="players">Consultando jogadores…</div>
+          <div class="stats">
+            <div><span>Tempo online</span><strong id="uptime">—</strong></div>
+            <div><span>Ping médio</span><strong id="avg">—</strong></div>
+            <div><span>Mínimo</span><strong id="min">—</strong></div>
+          </div>
+          <details id="latencia">
+            <summary>
+              Detalhes do ping <svg><use href="#chevron" /></svg>
+            </summary>
+            <div class="metrics">
+              <span id="source">Sem sinal</span><span>Resposta do site <b id="web">—</b></span>
             </div>
             <svg
               id="chart"
@@ -163,66 +155,48 @@
               <path id="line" vector-effect="non-scaling-stroke" />
               <circle id="tip" r="3" hidden />
             </svg>
-            <div class="samples">
-              <div>Média <b id="avg">—</b></div>
-              <div>Mínima <b id="min">—</b></div>
-              <div>Site <b id="web">—</b></div>
-            </div>
-            <p id="note">O ping no jogo pode variar.</p>
-          </section>
+            <p id="note">O seu ping no jogo pode variar.</p>
+          </details>
+          <a href="#guia" class="next"
+            >Como entrar <svg aria-hidden="true"><use href="#chevron" /></svg
+          ></a>
         </div>
       </section>
-      <section id="guia">
-        <div class="wrap guide">
-          <div data-reveal>
-            <h2>Como entrar</h2>
-            <div id="tabs" role="group" aria-label="Dispositivo">
-              <button aria-pressed="true">
-                <svg viewBox="0 0 24 24">
-                  <rect x="5" y="2" width="14" height="20" rx="3" />
-                  <path d="M11 18h2" /></svg
-                >Celular
-              </button>
-              <button aria-pressed="false">
-                <svg viewBox="0 0 24 24">
-                  <rect x="2" y="3" width="20" height="14" rx="2" />
-                  <path d="M12 17v4m-4 0h8" /></svg
-                >PC
-              </button>
-            </div>
-            <ol>
-              <li>
-                <strong>Abra o Minecraft</strong>
-                <p id="device">No Android ou iPhone, toque em Jogar.</p>
-              </li>
-              <li>
-                <strong>Adicione o servidor</strong>
-                <p>
-                  Em <b>Servidores</b>, escolha <b>Adicionar servidor</b>. Use o nome ReloadMine.
-                </p>
-              </li>
-              <li>
-                <strong>Entre no mundo</strong>
-                <p>
-                  Cole o endereço e a porta em campos separados. Salve e escolha o ReloadMine em
-                  <b>Meus servidores</b>.
-                </p>
-              </li>
-            </ol>
+      <section class="chapter cavern" id="guia" aria-labelledby="guideTitle">
+        <div class="guide">
+          <h2 id="guideTitle">Como entrar</h2>
+          <div id="tabs" role="group" aria-label="Dispositivo">
+            <button aria-pressed="true">
+              <svg viewBox="0 0 24 24">
+                <rect x="5" y="2" width="14" height="20" rx="3" />
+                <path d="M11 18h2" /></svg
+              >Celular
+            </button>
+            <button aria-pressed="false">
+              <svg viewBox="0 0 24 24">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M12 17v4m-4 0h8" /></svg
+              >PC
+            </button>
           </div>
-          <div class="connection" data-reveal>
-            <div class="brand-row">
-              <img
-                width="92"
-                height="92"
-                src="/reload-180.png"
-                alt="Logo oficial da Reload Minecraft"
-              />
-              <div>
-                <h3>ReloadMine</h3>
-                <span>Minecraft Bedrock</span>
-              </div>
-            </div>
+          <ol>
+            <li>
+              <strong>Abra o jogo</strong>
+              <p id="device">No Android ou iPhone, toque em Jogar.</p>
+            </li>
+            <li>
+              <strong>Cadastre a ReloadMine</strong>
+              <p>Em <b>Servidores</b>, escolha <b>Adicionar servidor</b>. Use o nome ReloadMine.</p>
+            </li>
+            <li>
+              <strong>Entre no mundo</strong>
+              <p>
+                Cole o endereço e a porta em campos separados. Salve e escolha o ReloadMine em
+                <b>Meus servidores</b>.
+              </p>
+            </li>
+          </ol>
+          <div class="fields">
             <button data-copy="host" id="copyIp" aria-label="Copiar endereço">
               <span>Endereço<strong id="host">psychic-celebrity.tun.ply.gg</strong></span
               ><svg aria-hidden="true"><use href="#copy" /></svg>
@@ -231,18 +205,36 @@
               <span>Porta<strong id="port">19132</strong></span
               ><svg aria-hidden="true"><use href="#copy" /></svg>
             </button>
-            <a class="cta" href="minecraft://openServersTab"
-              >Abrir aba Servidores <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></svg
-            ></a>
           </div>
+          <a class="cta launch" href="minecraft://openServersTab"
+            >Abrir aba Servidores <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></svg
+          ></a>
         </div>
       </section>
     </main>
-    <footer class="wrap">
-      <a href="#inicio" class="brand"
-        ><img width="38" height="38" alt="" src="/reload-64.png" /><span>Reload<b>Mine</b></span></a
-      ><small>Servidor da comunidade, sem vínculo oficial com a Mojang ou a Microsoft.</small
-      ><a href="/admin">Administração ↗</a>
+    <div class="dock" hidden>
+      <button id="motion" aria-label="Pausar animações" title="Pausar animações">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></svg>
+      </button>
+      <button
+        id="audio"
+        aria-label="Ativar som ambiente"
+        title="Ativar som ambiente"
+        aria-pressed="false"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3z" />
+          <path class="silent" d="m17 10 5 5m-5 0 5-5" />
+          <path class="sound" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+        </svg>
+      </button>
+    </div>
+    <footer>
+      <a href="#inicio">↑ Voltar à superfície</a
+      ><small
+        >ReloadMine é um servidor independente da comunidade, sem vínculo oficial com a Mojang ou a
+        Microsoft.</small
+      >
     </footer>
     <div id="toast" role="status" hidden></div>
   </body>

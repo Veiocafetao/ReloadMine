@@ -40,6 +40,7 @@ const environment = altareEnvironment
 $('accessWorld').textContent = environment;
 const views = [...document.querySelectorAll('[data-view]')];
 function showView(id) {
+  $('dashboard').dataset.area = id;
   for (const button of views) {
     const active = button.dataset.view === id;
     button.setAttribute('aria-pressed', String(active));
@@ -51,8 +52,8 @@ function showView(id) {
     $('chatFeed').scrollTop = $('chatFeed').scrollHeight;
   }
   if (id === 'history' && current) drawHistory();
-  const bar = document.querySelector('.sections');
-  if (current && bar.getBoundingClientRect().top <= 0) bar.scrollIntoView();
+  if (current && $(id).getBoundingClientRect().top < 0)
+    $(id).scrollIntoView({ block: 'start' });
 }
 for (const button of views) {
   button.setAttribute('aria-controls', button.dataset.view);
