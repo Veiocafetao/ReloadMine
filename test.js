@@ -253,3 +253,16 @@ test('As áreas do painel são únicas e somente a lista de jogadores começa vi
     assert.equal(tag.includes('hidden'), panel !== 'rosterView');
   }
 });
+
+test('O catálogo inteiro possui sprites, incluindo as sete lanças', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const { catalog, icons } = vm.runInNewContext(
+    fs.readFileSync(__dirname + '/public/item-icons.js', 'utf8') +
+      ';({catalog: ITEM_CATALOG, icons: ITEM_ICONS})',
+  );
+  const css = fs.readFileSync(__dirname + '/public/item-icons.css', 'utf8');
+  const sprites = new Set([...css.matchAll(/\.icon-([a-z0-9_]+)\{/g)].map(match => match[1]));
+  assert.equal(catalog.filter(id => id.endsWith('_spear')).length, 7);
+  assert.deepEqual(Array.from(catalog).filter(id => !sprites.has(icons[id])), []);
+});

@@ -260,11 +260,13 @@ function itemName(item) {
 function icon(item) {
   const key = item.id.replace(/^minecraft:/, '');
   const id = Object.hasOwn(ITEM_ICONS, key) ? ITEM_ICONS[key] : null;
-  return element(
-    'span',
-    id ? null : '?',
-    id ? 'item-sprite icon-' + id : 'unknown-icon',
-  );
+  if (id) return element('span', null, 'item-sprite icon-' + id);
+  const fallback = element('span', null, 'unknown-icon');
+  fallback.title = 'Textura indisponível · ' + item.id;
+  fallback.setAttribute('role', 'img');
+  fallback.setAttribute('aria-label', fallback.title);
+  fallback.append(symbol('bag'));
+  return fallback;
 }
 function avatar(player) {
   const face = element('span', null, 'avatar skin-face');
